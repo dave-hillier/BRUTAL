@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -168,14 +169,89 @@ public static class GltfUtility
         // types the context doesn't know, such as custom extension classes passed to GetExtension<T> or
         // assigned to an Extensions map.
         var options = new JsonSerializerOptions(GltfJsonContext.Default.Options);
+        IJsonTypeInfoResolver resolver = GltfJsonContext.Default;
         if (JsonSerializer.IsReflectionEnabledByDefault)
         {
-            options.TypeInfoResolver = JsonTypeInfoResolver.Combine(
-                GltfJsonContext.Default,
-                new DefaultJsonTypeInfoResolver()
-            );
+            resolver = JsonTypeInfoResolver.Combine(resolver, new DefaultJsonTypeInfoResolver());
         }
+        options.TypeInfoResolver = resolver.WithAddedModifier(HonorShouldSerializeMethods);
         return options;
+    }
+
+    // The generated schema types omit default values through Newtonsoft-style ShouldSerializeX()
+    // methods, which System.Text.Json does not recognise on its own. Nothing calls those methods
+    // directly, so the DynamicDependency list keeps them through trimming and Native AOT; a test
+    // checks that every schema type declaring one is listed.
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Accessor))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(AccessorSparse))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(AccessorSparseIndices))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(AccessorSparseValues))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Animation))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(AnimationChannel))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(AnimationChannelTarget))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(AnimationSampler))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Asset))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Buffer))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(BufferView))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Camera))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(CameraOrthographic))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(CameraPerspective))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(DracoMeshCompressionGltfMeshPrimitiveExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Gltf))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(GltfChildOfRootProperty))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(GltfProperty))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Image))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(LightsPunctualGltfDocumentExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(LightsPunctualLightProperties))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(LightsPunctualLightSpotProperties))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Material))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialNormalTextureInfo))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialOcclusionTextureInfo))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialPbrMetallicRoughness))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialsAnisotropyGltfMaterialExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialsClearcoatGltfMaterialExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialsEmissiveStrengthGltfMaterialExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialsIridescenceGltfMaterialExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialsSheenGltfMaterialExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialsSpecularGltfMaterialExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialsTransmissionGltfMaterialExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialsUnlitGltfMaterialExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MaterialsVolumeGltfMaterialExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Mesh))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(MeshPrimitive))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Node))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Sampler))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Scene))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Skin))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Texture))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(TextureBasisuGltfTextureExtension))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(TextureInfo))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(TextureTransformGltfTextureinfoExtension))]
+    [UnconditionalSuppressMessage(
+        "Trimming",
+        "IL2075",
+        Justification = "The public methods of every schema type with ShouldSerializeX() methods are kept by the DynamicDependency attributes above."
+    )]
+    private static void HonorShouldSerializeMethods(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Kind != JsonTypeInfoKind.Object)
+            return;
+
+        foreach (var property in typeInfo.Properties)
+        {
+            if (property.AttributeProvider is not MemberInfo member)
+                continue;
+
+            var method = typeInfo.Type.GetMethod(
+                $"ShouldSerialize{member.Name}",
+                BindingFlags.Public | BindingFlags.Instance,
+                Type.EmptyTypes
+            );
+            if (method == null || method.ReturnType != typeof(bool))
+                continue;
+
+            property.ShouldSerialize = (obj, _) => (bool)method.Invoke(obj, null)!;
+        }
     }
 
     internal static readonly JsonSerializerOptions JsonOptions = CreateSerializerOptions();
