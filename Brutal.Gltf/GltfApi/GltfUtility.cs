@@ -178,10 +178,8 @@ public static class GltfUtility
         return options;
     }
 
-    // The generated schema types omit default values through Newtonsoft-style ShouldSerializeX()
-    // methods, which System.Text.Json does not recognise on its own. Nothing calls those methods
-    // directly, so the DynamicDependency list keeps them through trimming and Native AOT; a test
-    // checks that every schema type declaring one is listed.
+    // The generated schema types omit defaults via Newtonsoft-style ShouldSerializeX(), which System.Text.Json ignores.
+    // Nothing calls them directly, so DynamicDependency keeps them through trimming; a test checks the list is complete.
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Accessor))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(AccessorSparse))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(AccessorSparseIndices))]
