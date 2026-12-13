@@ -801,7 +801,7 @@ public static class GltfUtility
 
                 // Preserve existing MimeType for images that have one (e.g. previously buffer-view images);
                 // otherwise derive it from the URI.
-                image.MimeType = GetMimeType(image.Uri) ?? image.MimeType;
+                image.MimeType ??= GetMimeType(image.Uri);
                 image.BufferView = bufferViews.Count;
                 image.Uri = null;
 
