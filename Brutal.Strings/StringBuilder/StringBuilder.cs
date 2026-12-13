@@ -153,9 +153,9 @@ public partial class StringBuilder<TChar> : IUtf8SpanFormattable, ISpanFormattab
     private Span<TChar> GetSpan(int sizeHint)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
-        var requested = Math.Max(sizeHint, 1);
-        if (requested > FreeSpan.Length)
-            GrowBy(requested);
+        // A zero-length write needs no room: don't demand a free element for it.
+        if (sizeHint > FreeSpan.Length)
+            GrowBy(sizeHint);
         return FreeSpan;
     }
 

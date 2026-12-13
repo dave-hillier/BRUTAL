@@ -108,8 +108,8 @@ public ref partial struct ValueStringBuilder<TChar>
     private Span<TChar> GetSpan(int sizeHint)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
-        var requested = Math.Max(sizeHint, 1);
-        if (requested > FreeSpan.Length)
+        // A zero-length write needs no room: don't demand a free element for it.
+        if (sizeHint > FreeSpan.Length)
             throw new ArgumentOutOfRangeException(nameof(Capacity), "Cannot grow.");
         return FreeSpan;
     }
