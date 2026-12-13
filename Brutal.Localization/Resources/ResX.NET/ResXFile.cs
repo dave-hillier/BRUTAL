@@ -108,11 +108,30 @@ namespace Brutal.Localization.ResX
                     dataElement.Add(new XElement("comment", data.Comment));
                 }
 
-                builder.AppendLine(dataElement.ToString());
+                builder.AppendLine(ToXmlKeepingCarriageReturns(dataElement));
             }
 
             builder.AppendLine("</root>");
             return builder.ToString();
+        }
+
+        // Same layout as XElement.ToString(), but carriage returns in text are written as &#xD;.
+        // A raw CR would be normalised to LF by any XML parser, so the value would not read back unchanged.
+        private static string ToXmlKeepingCarriageReturns(XElement element)
+        {
+            var settings = new XmlWriterSettings
+            {
+                OmitXmlDeclaration = true,
+                Indent = true,
+                NewLineHandling = NewLineHandling.Entitize,
+            };
+            var xml = new StringBuilder();
+            using (var writer = XmlWriter.Create(xml, settings))
+            {
+                element.WriteTo(writer);
+            }
+
+            return xml.ToString();
         }
 
         /// <summary>
