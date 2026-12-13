@@ -146,7 +146,8 @@ public class PhysicalDevice : VulkanHandleWrapper<VkPhysicalDevice, VkInstance.F
     {
         var memoryTypeCount = memoryProperties.MemoryTypeCount;
 
-        int bestHits = 0;
+        // Start below zero so a type with none of the preferred flags is still a candidate
+        int bestHits = -1;
         int bestCandidate = -1;
         for (var i = 0; i < memoryTypeCount; i++)
         {
