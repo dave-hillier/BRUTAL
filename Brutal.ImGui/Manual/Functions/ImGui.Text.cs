@@ -17,9 +17,15 @@ public partial class ImGui
     {
         unsafe
         {
+            // Stop at the end of the span, or at the first zero byte inside it (NUL-padded buffers).
+            var bytes = text.AsSpan();
+            var length = bytes.IndexOf((byte)0);
+            if (length < 0)
+                length = bytes.Length;
+
             fixed (byte* text_fixed = text)
             {
-                PInvoke.TextUnformatted(text_fixed, null);
+                PInvoke.TextUnformatted(text_fixed, text_fixed + length);
             }
         }
     }
