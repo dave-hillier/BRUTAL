@@ -441,7 +441,15 @@ public static partial class ProcGenMeshLibrary
             var t = tan1[a];
             // Gram-Schmidt orthogonalize
             var tmp = (t - n * float3.Dot(n, t));
-            tmp = float3.Normalize(tmp);
+            tmp = float3.NormalizeOrZero(tmp);
+            if (tmp == float3.Zero)
+            {
+                // No UV direction for this vertex (collapsed UVs, or no triangle uses it): build a
+                // tangent from the normal alone, falling back to the X axis when it is parallel to up
+                tmp = float3.NormalizeOrZero(float3.Cross(n, float3.Cross(n, GlobalUp)));
+                if (tmp == float3.Zero)
+                    tmp = float3.UnitX;
+            }
             // Calculate handedness
             var w = float3.Dot(float3.Cross(n, t), tan2[a]) < 0.0f ? -1.0f : 1.0f;
             tangents[a] = new float4(tmp, w);
