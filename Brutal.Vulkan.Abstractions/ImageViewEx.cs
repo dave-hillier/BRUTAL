@@ -23,9 +23,11 @@ public readonly struct ImageViewEx(
     VkImage IImageSubresourceRange.VkImage => Image.VkImage;
     VkImageSubresourceRange IImageSubresourceRange.SubresourceRange => SubresourceRange;
 
+    VkExtent3D IImageSubresourceRange.Extent => BaseMipExtent;
+
     // The covered region starts at the range's base mip, so report that level's dimensions rather
     // than mip 0's; only a 3D view spans depth, every other view type is one slice deep
-    VkExtent3D IImageSubresourceRange.Extent =>
+    private VkExtent3D BaseMipExtent =>
         new()
         {
             Width = Math.Max(1, Image.Extent.Width >> SubresourceRange.BaseMipLevel),
@@ -44,14 +46,13 @@ public readonly struct ImageViewEx(
         if (IsNull())
             throw new NullReferenceException(nameof(VkImageView));
 
-        return new ImageViewPartitionInfo(
-            this,
-            Image.AllocationInfo.ArrayLayers,
-            0,
-            Image.Extent,
-            new VkOffset3D(),
-            null
-        );
+        // The partition is relative to the view, so it spans the view's layers and base mip, not the image's
+        var layerCount =
+            SubresourceRange.LayerCount == VK.REMAINING_ARRAY_LAYERS
+                ? Image.ArrayLayers - SubresourceRange.BaseArrayLayer
+                : SubresourceRange.LayerCount;
+
+        return new ImageViewPartitionInfo(this, layerCount, 0, BaseMipExtent, new VkOffset3D(), null);
     }
 
     public static implicit operator ImageViewPartitionInfo(ImageViewEx inValue) => inValue.AsPartition();
