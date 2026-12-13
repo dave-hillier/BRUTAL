@@ -51,7 +51,13 @@ public static partial class Loader
     {
         var loadSettings = loadData ?? new LoadSettings();
 
-        var createResult = KtxTexture2.CreateFromMemory(data, LoadFlags(loadSettings), out var texture2Handle);
+        // Always load the image data now. Without LoadImageDataBit libktx keeps a pointer to the caller's
+        // bytes and reads them on first access, but the span is only pinned for the duration of this call.
+        var createResult = KtxTexture2.CreateFromMemory(
+            data,
+            KtxTextureCreateFlagBits.LoadImageDataBit,
+            out var texture2Handle
+        );
         if (createResult != KtxErrorCode.Success)
             throw new KtxTextureException("Failed to create texture from memory", createResult);
 
@@ -73,6 +79,8 @@ public static partial class Loader
         /// Data is loaded when accessed.
         /// This flag is ignored if the texture is super compressed and needs transcoding because transcoding
         /// will happen when loading the file.
+        /// It is also ignored by LoadFromMemory, which cannot keep the caller's buffer and so always loads the
+        /// texture data straight away.
         /// </summary>
         public bool LazyLoad = false;
     }
