@@ -5,6 +5,36 @@ namespace Brutal.VulkanApi.Abstractions;
 /// </summary>
 public static class DeviceExtensions
 {
+    // The color attachment of the default render pass, separated out so it can be tested without a device
+    internal static VkAttachmentDescription DescribeDefaultColorAttachment(
+        VkFormat colorFormat,
+        VkSampleCountFlags sampleCount
+    )
+    {
+        var multisamplingEnabled = sampleCount != VkSampleCountFlags._1Bit;
+
+        // Without multisampling this image is the result, so it must be stored; with it, only the resolve is kept
+        var storeOp = VkAttachmentStoreOp.Store;
+        var finalLayout = VkImageLayout.ShaderReadOnlyOptimal;
+        if (multisamplingEnabled)
+        {
+            storeOp = VkAttachmentStoreOp.DontCare;
+            finalLayout = VkImageLayout.ColorAttachmentOptimal;
+        }
+
+        return new VkAttachmentDescription
+        {
+            Format = colorFormat,
+            Samples = sampleCount,
+            LoadOp = VkAttachmentLoadOp.Clear,
+            StoreOp = storeOp,
+            StencilLoadOp = VkAttachmentLoadOp.DontCare,
+            StencilStoreOp = VkAttachmentStoreOp.DontCare,
+            InitialLayout = VkImageLayout.Undefined,
+            FinalLayout = finalLayout,
+        };
+    }
+
     /// <summary>
     /// Creates a default render pass configured for common rendering scenarios. This method sets up attachments for color,
     /// depth, and, if multisampling is enabled, resolve operations, and configures the corresponding subpass dependencies.
@@ -36,27 +66,7 @@ public static class DeviceExtensions
 
         // Describe the color attachment
         if (sampleColor)
-        {
-            var storeOp = VkAttachmentStoreOp.DontCare;
-            var finalLayout = VkImageLayout.ShaderReadOnlyOptimal;
-            if (multisamplingEnabled)
-            {
-                storeOp = VkAttachmentStoreOp.DontCare;
-                finalLayout = VkImageLayout.ColorAttachmentOptimal;
-            }
-
-            colorAttachment = new VkAttachmentDescription
-            {
-                Format = colorFormat,
-                Samples = sampleCount,
-                LoadOp = VkAttachmentLoadOp.Clear,
-                StoreOp = storeOp,
-                StencilLoadOp = VkAttachmentLoadOp.DontCare,
-                StencilStoreOp = VkAttachmentStoreOp.DontCare,
-                InitialLayout = VkImageLayout.Undefined,
-                FinalLayout = finalLayout,
-            };
-        }
+            colorAttachment = DescribeDefaultColorAttachment(colorFormat, sampleCount);
 
         // Describe the depth attachment
         if (sampleDepth)
