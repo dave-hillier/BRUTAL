@@ -233,9 +233,12 @@ public class UploadRegions
 
         if (_currentStageRegion != null)
         {
+            // A region has one row width and one row pitch, so it can only grow with images laid out the same way.
             if (
                 ContinuesCurrentStageRegionSource(startOffset)
                 && ContinuesCurrentStageRegionDestination(_stageBufferDestinationOffset)
+                && _currentStageRegion.RowWidthInBlocks == rowWidthInBlocks
+                && _currentStageRegion.RowPitch == rowPitch
             )
                 return;
         }
