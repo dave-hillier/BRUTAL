@@ -313,6 +313,32 @@ public sealed unsafe partial class GlfwWindow : IDisposable, INullable
     internal GlfwWindowHandle* Pointer { get; private set; }
     private readonly GCHandle[] _callbackHandles;
 
+    /// Body of the native character callback (internal so that it can be tested without a window).
+    internal void RaiseChar(uint point)
+    {
+        try
+        {
+            OnChar?.Invoke(this, point);
+        }
+        catch (Exception ex)
+        {
+            Glfw.ExceptionAggregator.Push("Error in Window.OnChar callback", ex);
+        }
+    }
+
+    /// Body of the native character-with-modifiers callback (internal so that it can be tested without a window).
+    internal void RaiseCharMods(uint point, int mods)
+    {
+        try
+        {
+            OnCharMods?.Invoke(this, point, (GlfwModifier)mods);
+        }
+        catch (Exception ex)
+        {
+            Glfw.ExceptionAggregator.Push("Error in Window.OnCharMods callback", ex);
+        }
+    }
+
     internal GlfwWindow(CreateInfo info)
     {
         Pointer = Glfw.PInvoke.CreateWindow(
@@ -550,28 +576,8 @@ public sealed unsafe partial class GlfwWindow : IDisposable, INullable
                 Glfw.ExceptionAggregator.Push("Error in Window.OnDrop callback", ex);
             }
         };
-        GlfwCharUnmanagedCallback onChar = (_, point) =>
-        {
-            try
-            {
-                OnChar?.Invoke(this, (char)point);
-            }
-            catch (Exception ex)
-            {
-                Glfw.ExceptionAggregator.Push("Error in Window.OnChar callback", ex);
-            }
-        };
-        GlfwCharModsUnmanagedCallback onCharMods = (_, point, mods) =>
-        {
-            try
-            {
-                OnCharMods?.Invoke(this, (char)point, (GlfwModifier)mods);
-            }
-            catch (Exception ex)
-            {
-                Glfw.ExceptionAggregator.Push("Error in Window.OnCharMods callback", ex);
-            }
-        };
+        GlfwCharUnmanagedCallback onChar = (_, point) => RaiseChar(point);
+        GlfwCharModsUnmanagedCallback onCharMods = (_, point, mods) => RaiseCharMods(point, mods);
 
         // pinning the callbacks to prevent them from being garbage collected
         _callbackHandles =
