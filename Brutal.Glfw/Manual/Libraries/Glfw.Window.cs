@@ -318,7 +318,7 @@ public sealed unsafe partial class GlfwWindow : IDisposable, INullable
     {
         try
         {
-            OnChar?.Invoke(this, (char)point);
+            OnChar?.Invoke(this, point);
         }
         catch (Exception ex)
         {
@@ -331,7 +331,7 @@ public sealed unsafe partial class GlfwWindow : IDisposable, INullable
     {
         try
         {
-            OnCharMods?.Invoke(this, (char)point, (GlfwModifier)mods);
+            OnCharMods?.Invoke(this, point, (GlfwModifier)mods);
         }
         catch (Exception ex)
         {
