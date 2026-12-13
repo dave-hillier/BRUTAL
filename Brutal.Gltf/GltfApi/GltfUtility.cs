@@ -435,7 +435,8 @@ public static class GltfUtility
     /// <param name="stream">Writable stream</param>
     public static void SaveBinaryModel(this Gltf model, byte[] buffer, Stream stream)
     {
-        using (var wb = new BinaryWriter(stream))
+        // The stream belongs to the caller, so it is left open (as SaveModel does)
+        using (var wb = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
         {
             SaveBinaryModel(model, buffer, wb);
         }
