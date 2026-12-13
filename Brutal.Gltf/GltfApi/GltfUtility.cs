@@ -373,7 +373,7 @@ public static class GltfUtility
     /// <returns>True if embedded data present</returns>
     public static bool IsEmbedded(this Image image)
     {
-        return image.Uri.StartsWith(EmbeddedImagePrefix);
+        return image.Uri?.StartsWith(EmbeddedImagePrefix, StringComparison.Ordinal) == true;
     }
 
     #region saving
