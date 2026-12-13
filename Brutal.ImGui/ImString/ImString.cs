@@ -116,7 +116,11 @@ public ref partial struct ImString : IUtf8SpanFormattable, ISpanFormattable, INu
         IFormatProvider? provider
     )
     {
-        return Utf8.ToUtf16(_bytes, utf16Destination, out _, out charsWritten) != OperationStatus.Done;
+        if (Utf8.ToUtf16(_bytes, utf16Destination, out _, out charsWritten) == OperationStatus.Done)
+            return true;
+
+        charsWritten = 0;
+        return false;
     }
 
     /// IFormattable implementation - useless but required for ISpanFormattable
