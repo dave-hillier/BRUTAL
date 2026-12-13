@@ -264,8 +264,12 @@ public sealed class NativeList : INativeList
     {
         var byteSize = ByteSize.Of(items);
         var newCount = Size + byteSize;
+        var selfOffset = OffsetInBuffer(items);
         if (Capacity < newCount)
             GrowInternal(newCount);
+        // Growing frees the old buffer, so a source inside it has to follow the data to the new one.
+        if (selfOffset >= 0)
+            items = Ptr.Offset((ByteSize)selfOffset).AsSpan<T>(items.Length);
         Mem.Copy(items, Ptr.Offset(Size).AsSpan<T>(items.Length));
         _byteSize += byteSize;
     }
@@ -275,10 +279,28 @@ public sealed class NativeList : INativeList
     {
         var byteSize = ByteSize.Of(items);
         var newCount = Size + byteSize;
+        ReadOnlySpan<byte> source = items.AsSpan<byte>();
+        var selfOffset = OffsetInBuffer(source);
         if (Capacity < newCount)
             GrowInternal(newCount);
-        Mem.Copy(items.AsSpan<byte>(), Ptr.Offset(Size).AsSpan<byte>(ElementCount.Of(byteSize)));
+        // Growing frees the old buffer, so a source inside it has to follow the data to the new one.
+        if (selfOffset >= 0)
+            source = Ptr.Offset((ByteSize)selfOffset).AsSpan<byte>(source.Length);
+        Mem.Copy(source, Ptr.Offset(Size).AsSpan<byte>(ElementCount.Of(byteSize)));
         _byteSize += byteSize;
+    }
+
+    /// <summary>
+    /// The byte offset of <paramref name="source"/> within this list's buffer, or -1 if it points elsewhere.
+    /// </summary>
+    private unsafe nint OffsetInBuffer<T>(ReadOnlySpan<T> source)
+        where T : unmanaged
+    {
+        var start = (byte*)Ptr.Pointer;
+        var address = (byte*)source.AsPointer();
+        if (start == null || address < start || address >= start + _byteCapacity.Bytes)
+            return -1;
+        return (nint)(address - start);
     }
 
     public void Add(byte item)
