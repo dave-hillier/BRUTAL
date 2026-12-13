@@ -330,7 +330,8 @@ public static partial class ProcGenMeshLibrary
             AppendFlatValue(output.OutUVs, float2.Zero, 3);
         if (output.OutNormals != null)
         {
-            var normal = float3.Normalize(float3.Cross(p1 - p0, p2 - p0));
+            // Same side as the shape generators put their normals for this vertex order
+            var normal = float3.Normalize(float3.Cross(p2 - p0, p1 - p0));
             AppendFlatValue(output.OutNormals, normal, 3);
         }
         AddOrderedIndices(output.OutIndices, vCount, 3);
@@ -377,7 +378,8 @@ public static partial class ProcGenMeshLibrary
         // Normals are the same for all vertices in a quad
         if (output.OutNormals != null)
         {
-            var normal = float3.Normalize(float3.Cross(p1 - p0, p2 - p0));
+            // Same side as the shape generators put their normals for this vertex order
+            var normal = float3.Normalize(float3.Cross(p2 - p0, p1 - p0));
             AppendFlatValue(output.OutNormals, normal, output.OutIndices != null ? 4 : 6);
         }
     }
