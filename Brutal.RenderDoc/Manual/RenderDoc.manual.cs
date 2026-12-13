@@ -235,7 +235,7 @@ public static unsafe partial class RenderDoc
             return false;
         }
 
-        Span<byte> pathSpan = stackalloc byte[(int)pathlength - 1]; // -1 because pathlength includes the null-terminator
+        Span<byte> pathSpan = stackalloc byte[CapturePathBufferSize(pathlength)];
         if (!GetCapture((uint)index, pathSpan, out _, out _))
         {
             path = null;
@@ -247,6 +247,9 @@ public static unsafe partial class RenderDoc
         time = DateTimeOffset.FromUnixTimeSeconds((long)timestamp).DateTime;
         return true;
     }
+
+    // Bytes TryGetCapture hands to the native GetCapture for a reported pathlength
+    internal static int CapturePathBufferSize(uint pathlength) => (int)pathlength - 1; // -1 because pathlength includes the null-terminator
 
     public static bool GetCaptureOptionBool(CaptureOption opt) => Api->GetCaptureOptionU32(opt) != 0;
 
