@@ -83,7 +83,8 @@ public readonly struct MappedMemory : IDisposable, IEquatable<MappedMemory>
         new()
         {
             Memory = DeviceMemory,
-            Offset = Region.Offset,
+            // Vulkan counts from the start of the device memory; the region counts from the allocation
+            Offset = _allocationMapInfo.AllocationInfo.AllocOffset + Region.Offset,
             Size = Region.Size,
         };
 
