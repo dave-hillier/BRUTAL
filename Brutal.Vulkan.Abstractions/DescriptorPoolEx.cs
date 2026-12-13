@@ -65,17 +65,62 @@ public class DescriptorPoolEx : VulkanHandleWrapper<VkDescriptorPool, VkEmptyTab
         Flags = createInfo.Flags;
         _allocator = allocator;
 
-        PoolSizes = new PoolSize[createInfo.PoolSizes.Length];
-        for (var i = 0; i < createInfo.PoolSizes.Length; i++)
-            PoolSizes[i] = new PoolSize(
-                createInfo.PoolSizes[i].Type,
-                createInfo.PoolSizes[i].DescriptorCount,
-                createInfo.PoolSizes[i].DescriptorCount
-            );
+        PoolSizes = BuildPoolSizes(createInfo.PoolSizes);
 
         Handle = device.CreateDescriptorPool(createInfo.DescriptorPoolCreateInfo, allocator);
 
         MappedDescriptorSets = new Dictionary<VkDescriptorSet, DescriptorSetLayoutEx>(MaxSets);
+    }
+
+    // The pool's descriptor bookkeeping, separated from the Vulkan calls so it can be tested without a device
+    internal static PoolSize[] BuildPoolSizes(ReadOnlySpan<VkDescriptorPoolSize> sizes)
+    {
+        // Vulkan adds up entries that name the same type, so keep one entry per type with the combined count
+        var poolSizes = new List<PoolSize>(sizes.Length);
+        foreach (var size in sizes)
+        {
+            var existing = poolSizes.FindIndex(poolSize => poolSize.Type == size.Type);
+            if (existing < 0)
+            {
+                poolSizes.Add(new PoolSize(size.Type, size.DescriptorCount, size.DescriptorCount));
+                continue;
+            }
+
+            var merged = poolSizes[existing];
+            poolSizes[existing] = merged with
+            {
+                InitialCount = merged.InitialCount + size.DescriptorCount,
+                RemainingCount = merged.RemainingCount + size.DescriptorCount,
+            };
+        }
+        return poolSizes.ToArray();
+    }
+
+    internal enum TakeResult
+    {
+        Ok,
+        OutOfDescriptors,
+        TypeNotFound,
+    }
+
+    // Take (or, with a negative count, give back) descriptors of one type
+    internal static TakeResult TakeDescriptors(Span<PoolSize> poolSizes, VkDescriptorType type, int required)
+    {
+        // Try to find a pool size that matches the type and has enough remaining descriptors
+        for (var i = 0; i < poolSizes.Length; i++)
+        {
+            if (poolSizes[i].Type != type)
+                continue;
+
+            if (poolSizes[i].RemainingCount < required)
+                return TakeResult.OutOfDescriptors;
+
+            poolSizes[i].RemainingCount -= required;
+            return TakeResult.Ok;
+        }
+
+        // If no matching pool size was found, allocation failed
+        return TakeResult.TypeNotFound;
     }
 
     internal unsafe VkDescriptorSet AllocateDescriptorSet(DescriptorSetLayoutEx layout)
@@ -179,21 +224,13 @@ public class DescriptorPoolEx : VulkanHandleWrapper<VkDescriptorPool, VkEmptyTab
 
     private void TryAllocateDescriptors(Span<PoolSize> poolSizes, VkDescriptorType type, int required)
     {
-        // Try to find a pool size that matches the type and has enough remaining descriptors
-        for (var i = 0; i < poolSizes.Length; i++)
+        switch (TakeDescriptors(poolSizes, type, required))
         {
-            if (poolSizes[i].Type != type)
-                continue;
-
-            if (poolSizes[i].RemainingCount < required)
+            case TakeResult.OutOfDescriptors:
                 throw DescriptorPoolOutOfMemoryException.OutOfDescriptors(this, type, required);
-
-            poolSizes[i].RemainingCount -= required;
-            return;
+            case TakeResult.TypeNotFound:
+                throw DescriptorPoolInvalidOperationException.DescriptorTypeNotFound(this, type);
         }
-
-        // If no matching pool size was found, allocation failed
-        throw DescriptorPoolInvalidOperationException.DescriptorTypeNotFound(this, type);
     }
 
     internal void FreeDescriptorSets(Span<VkDescriptorSet> descriptorSets)
