@@ -112,8 +112,14 @@ public static partial class Writer
     {
         // Validate that we can write this format to the desired file type.
         // Stb only supports writing from 8 bit data, with the exception of .hdr which requires float data
-        if (extension is ".hdr" && dataType is not StbApi.Stb.DataType.Float)
-            throw new StbTextureWriteException("Textures can only be saved as .hdr if they are of a float-type format");
+        if (extension is ".hdr")
+        {
+            if (dataType is not StbApi.Stb.DataType.Float)
+                throw new StbTextureWriteException(
+                    "Textures can only be saved as .hdr if they are of a float-type format"
+                );
+            return;
+        }
 
         if (dataType is not StbApi.Stb.DataType._8Bit)
             throw new StbTextureWriteException(".png, .bmp, .tga, .jpg, .jpeg only support 8-bit textures");
