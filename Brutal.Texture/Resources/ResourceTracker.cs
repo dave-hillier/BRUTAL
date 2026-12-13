@@ -94,6 +94,16 @@ internal class ResourceTracker<T> : CriticalFinalizerObject
     }
 
     /// <summary>
+    /// Stop tracking a resource if it is being tracked.
+    /// </summary>
+    /// <param name="resource">The resource to stop tracking</param>
+    /// <returns>true if the resource was tracked, false if it was not</returns>
+    public bool TryUntrack(in T resource)
+    {
+        return _trackedInstances.TryRemove(new() { Instance = resource }, out _);
+    }
+
+    /// <summary>
     /// Return a collection of TrackedResource objects.
     /// </summary>
     /// <returns></returns>
