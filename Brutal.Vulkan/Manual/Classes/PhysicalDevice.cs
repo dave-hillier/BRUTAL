@@ -133,7 +133,17 @@ public class PhysicalDevice : VulkanHandleWrapper<VkPhysicalDevice, VkInstance.F
         VkMemoryPropertyFlags preferredProperties
     )
     {
-        var memoryProperties = this.GetMemoryProperties();
+        return FindMemoryType(this.GetMemoryProperties(), memoryTypeFilter, requiredProperties, preferredProperties);
+    }
+
+    // The selection itself, separated from the device query so it can be tested without a GPU
+    internal static int FindMemoryType(
+        in VkPhysicalDeviceMemoryProperties memoryProperties,
+        int memoryTypeFilter,
+        VkMemoryPropertyFlags requiredProperties,
+        VkMemoryPropertyFlags preferredProperties
+    )
+    {
         var memoryTypeCount = memoryProperties.MemoryTypeCount;
 
         int bestHits = 0;
