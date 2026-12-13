@@ -57,7 +57,10 @@ public static partial class NativeFileDialog
     /// <returns>The selected string</returns>
     public static unsafe string OpenDialog(FileDialogInfo inArgs, out Result result)
     {
-        using var bytes = SpanOwner<byte>.Allocate(1024, AllocationMode.Clear);
+        using var bytes = SpanOwner<byte>.Allocate(
+            EncodedSize(inArgs.FilterList) + EncodedSize(inArgs.DefaultPath),
+            AllocationMode.Clear
+        );
         var writtenCount = 0;
 
         var nfdFilterItems = stackalloc NfdFilterItem[inArgs.FilterList.Length];
@@ -96,7 +99,7 @@ public static partial class NativeFileDialog
         };
 
         byte* pathPtr;
-        result = Native.OpenDialog(Native.INTERFACE_VERSION, &pathPtr, &nfdArgs);
+        result = Api.OpenDialog(Native.INTERFACE_VERSION, &pathPtr, &nfdArgs);
         return result == Result.Okay ? Utf8.GetString(pathPtr) : string.Empty;
     }
 
@@ -119,7 +122,10 @@ public static partial class NativeFileDialog
     /// <returns>The selected paths</returns>
     public static unsafe string[] OpenDialog(MultipleFileDialogInfo inArgs, out Result result)
     {
-        using var bytes = SpanOwner<byte>.Allocate(1024, AllocationMode.Clear);
+        using var bytes = SpanOwner<byte>.Allocate(
+            EncodedSize(inArgs.FilterList) + EncodedSize(inArgs.DefaultPath),
+            AllocationMode.Clear
+        );
         var writtenCount = 0;
 
         var nfdFilterItems = stackalloc NfdFilterItem[inArgs.FilterList.Length];
@@ -159,7 +165,7 @@ public static partial class NativeFileDialog
         };
 
         NfdPathSet* pathSet;
-        result = Native.OpenDialogMultiple(Native.INTERFACE_VERSION, &pathSet, &nfdArgs);
+        result = Api.OpenDialogMultiple(Native.INTERFACE_VERSION, &pathSet, &nfdArgs);
 
         if (result != Result.Okay)
             return [];
@@ -186,7 +192,7 @@ public static partial class NativeFileDialog
     /// <returns>The selected path</returns>
     public static unsafe string OpenDialog(FolderDialogInfo inArgs, out Result result)
     {
-        using var bytes = SpanOwner<byte>.Allocate(256, AllocationMode.Clear);
+        using var bytes = SpanOwner<byte>.Allocate(EncodedSize(inArgs.DefaultPath), AllocationMode.Clear);
         int writtenCount = 0;
 
         // TODO
@@ -199,12 +205,12 @@ public static partial class NativeFileDialog
         var nfdArgs = new NfdPickFolderArgs { DefaultPath = defaultPath.AsPointer(), ParentWindow = nfdHandle };
 
         byte* pathPtr;
-        result = Native.PickFolder(Native.INTERFACE_VERSION, &pathPtr, &nfdArgs);
+        result = Api.PickFolder(Native.INTERFACE_VERSION, &pathPtr, &nfdArgs);
 
         if (result == Result.Okay)
         {
             var path = Utf8.GetString(pathPtr, Utf8.GetByteCount(pathPtr));
-            Native.FreePath(pathPtr);
+            Api.FreePath(pathPtr);
             return path;
         }
 
@@ -230,7 +236,7 @@ public static partial class NativeFileDialog
     /// <returns>The selected path</returns>
     public static unsafe string[] OpenDialog(MultipleFolderDialogInfo inArgs, out Result result)
     {
-        using var bytes = SpanOwner<byte>.Allocate(256, AllocationMode.Clear);
+        using var bytes = SpanOwner<byte>.Allocate(EncodedSize(inArgs.DefaultPath), AllocationMode.Clear);
         int writtenCount = 0;
 
         // TODO
@@ -243,7 +249,7 @@ public static partial class NativeFileDialog
         var nfdArgs = new NfdPickFolderArgs { DefaultPath = defaultPath.AsPointer(), ParentWindow = nfdHandle };
 
         NfdPathSet* pathSet;
-        result = Native.PickFolderMultiple(Native.INTERFACE_VERSION, &pathSet, &nfdArgs);
+        result = Api.PickFolderMultiple(Native.INTERFACE_VERSION, &pathSet, &nfdArgs);
 
         return result != Result.Okay ? [] : LoadPathSet(pathSet);
     }
@@ -267,7 +273,10 @@ public static partial class NativeFileDialog
     /// <returns>The selected path</returns>
     public static unsafe string OpenDialog(SaveFileDialogInfo inArgs, out Result result)
     {
-        using var bytes = SpanOwner<byte>.Allocate(1024, AllocationMode.Clear);
+        using var bytes = SpanOwner<byte>.Allocate(
+            EncodedSize(inArgs.FilterList) + EncodedSize(inArgs.DefaultPath) + EncodedSize(inArgs.DefaultName),
+            AllocationMode.Clear
+        );
         int writtenCount = 0;
 
         var nfdFilterItems = stackalloc NfdFilterItem[inArgs.FilterList.Length];
@@ -312,7 +321,7 @@ public static partial class NativeFileDialog
         };
 
         byte* pathPtr;
-        result = Native.SaveDialog(Native.INTERFACE_VERSION, &pathPtr, &nfdArgs);
+        result = Api.SaveDialog(Native.INTERFACE_VERSION, &pathPtr, &nfdArgs);
 
         return result == Result.Okay ? Utf8.GetString(pathPtr, Utf8.GetByteCount(pathPtr)) : string.Empty;
     }
@@ -328,22 +337,36 @@ public static partial class NativeFileDialog
         return OpenDialog(inArgs, out _);
     }
 
+    // Bytes a string takes in a dialog's scratch buffer: its UTF-8 encoding and a null terminator
+    private static int EncodedSize(string? text)
+    {
+        return (text is null ? 0 : System.Text.Encoding.UTF8.GetByteCount(text)) + 1;
+    }
+
+    private static int EncodedSize(ReadOnlySpan<FilterItem> filters)
+    {
+        var size = 0;
+        foreach (var filter in filters)
+            size += EncodedSize(filter.Name) + EncodedSize(filter.Spec);
+        return size;
+    }
+
     internal static unsafe string[] LoadPathSet(NfdPathSet* pathSet)
     {
         uint count;
-        if (Native.PathSet_GetCount(pathSet, &count) != Result.Okay)
+        if (Api.PathSet_GetCount(pathSet, &count) != Result.Okay)
             return [];
 
         var paths = new string[count];
         for (uint i = 0; i < count; i++)
         {
             byte* pathPtr;
-            if (Native.PathSet_GetPath(pathSet, i, &pathPtr) != Result.Okay)
+            if (Api.PathSet_GetPath(pathSet, i, &pathPtr) != Result.Okay)
                 paths[i] = string.Empty;
             else
             {
                 paths[i] = Utf8.GetString(pathPtr, Utf8.GetByteCount(pathPtr));
-                Native.PathSet_FreePath(pathPtr);
+                Api.PathSet_FreePath(pathPtr);
             }
         }
 
@@ -398,5 +421,42 @@ public static partial class NativeFileDialog
 
         [LibraryImport(DLL, EntryPoint = "NFD_SaveDialogU8_With_Impl")]
         public static unsafe partial Result SaveDialog(nuint version, byte** outPath, NfdSaveDialogArgs* args);
+
+        [LibraryImport(DLL, EntryPoint = "NFD_PathSet_Free")]
+        public static unsafe partial void PathSet_Free(NfdPathSet* pathSet);
     }
+
+    /// <summary>
+    /// The native entry points the dialogs go through, as a table so tests can stand in for the nfd library.
+    /// </summary>
+    internal unsafe struct NativeApi
+    {
+        public delegate*<nuint, byte**, NfdOpenDialogArgs*, Result> OpenDialog;
+        public delegate*<nuint, NfdPathSet**, NfdOpenDialogArgs*, Result> OpenDialogMultiple;
+        public delegate*<nuint, byte**, NfdPickFolderArgs*, Result> PickFolder;
+        public delegate*<nuint, NfdPathSet**, NfdPickFolderArgs*, Result> PickFolderMultiple;
+        public delegate*<nuint, byte**, NfdSaveDialogArgs*, Result> SaveDialog;
+        public delegate*<byte*, void> FreePath;
+        public delegate*<NfdPathSet*, uint*, Result> PathSet_GetCount;
+        public delegate*<NfdPathSet*, uint, byte**, Result> PathSet_GetPath;
+        public delegate*<byte*, void> PathSet_FreePath;
+        public delegate*<NfdPathSet*, void> PathSet_Free;
+
+        public static NativeApi Default =>
+            new()
+            {
+                OpenDialog = &Native.OpenDialog,
+                OpenDialogMultiple = &Native.OpenDialogMultiple,
+                PickFolder = &Native.PickFolder,
+                PickFolderMultiple = &Native.PickFolderMultiple,
+                SaveDialog = &Native.SaveDialog,
+                FreePath = &Native.FreePath,
+                PathSet_GetCount = &Native.PathSet_GetCount,
+                PathSet_GetPath = &Native.PathSet_GetPath,
+                PathSet_FreePath = &Native.PathSet_FreePath,
+                PathSet_Free = &Native.PathSet_Free,
+            };
+    }
+
+    internal static NativeApi Api = NativeApi.Default;
 }
