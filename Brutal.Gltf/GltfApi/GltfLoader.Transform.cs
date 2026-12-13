@@ -217,10 +217,9 @@ public static partial class GltfLoaderExtensions
 
             if (prim.Attributes.TryGetValue("POSITION", out var posIdx) && AddToSet(processedAccessors, posIdx))
             {
-                var span = loader.GetAccessorBufferSpan(posIdx);
-                ScaleComponent(span, StrideFloat3, OffX, scale);
-                ScaleComponent(span, StrideFloat3, OffY, scale);
-                ScaleComponent(span, StrideFloat3, OffZ, scale);
+                ScaleComponent(loader, posIdx, StrideFloat3, OffX, scale);
+                ScaleComponent(loader, posIdx, StrideFloat3, OffY, scale);
+                ScaleComponent(loader, posIdx, StrideFloat3, OffZ, scale);
             }
         }
 
@@ -228,7 +227,7 @@ public static partial class GltfLoaderExtensions
         if (gltf.Skins != null)
             foreach (var skin in gltf.Skins)
                 if (skin.InverseBindMatrices.HasValue && AddToSet(processedAccessors, skin.InverseBindMatrices.Value))
-                    ScaleMatrixTranslationArray(loader.GetAccessorBufferSpan(skin.InverseBindMatrices.Value), scale);
+                    ScaleMatrixTranslationArray(loader, skin.InverseBindMatrices.Value, scale);
 
         // Animation translation tracks
         if (gltf.Animations != null)
@@ -243,10 +242,9 @@ public static partial class GltfLoaderExtensions
                     && AddToSet(processedAccessors, sampler.Output)
                 )
                 {
-                    var span = loader.GetAccessorBufferSpan(sampler.Output);
-                    ScaleComponent(span, StrideFloat3, OffX, scale);
-                    ScaleComponent(span, StrideFloat3, OffY, scale);
-                    ScaleComponent(span, StrideFloat3, OffZ, scale);
+                    ScaleComponent(loader, sampler.Output, StrideFloat3, OffX, scale);
+                    ScaleComponent(loader, sampler.Output, StrideFloat3, OffY, scale);
+                    ScaleComponent(loader, sampler.Output, StrideFloat3, OffZ, scale);
                 }
             }
 
@@ -329,11 +327,80 @@ public static partial class GltfLoaderExtensions
         return m;
     }
 
-    private static void ScaleMatrixTranslationArray(ReadOnlySpan<byte> buffer, float scale)
+    private static void ScaleMatrixTranslationArray(GltfLoader loader, int accessorIndex, float scale)
     {
-        ScaleComponent(buffer, StrideMatrix, M41, scale);
-        ScaleComponent(buffer, StrideMatrix, M42, scale);
-        ScaleComponent(buffer, StrideMatrix, M43, scale);
+        ScaleComponent(loader, accessorIndex, StrideMatrix, M41, scale);
+        ScaleComponent(loader, accessorIndex, StrideMatrix, M42, scale);
+        ScaleComponent(loader, accessorIndex, StrideMatrix, M43, scale);
+    }
+
+    // The overloads below transform an accessor's data and apply the same operation to its declared
+    // min/max, so the bounds stay true for the transformed data. componentByteOffset / sizeof(float)
+    // is the index of the component in the min/max arrays.
+
+    private static void NegateComponent(
+        GltfLoader loader,
+        int accessorIndex,
+        int elementByteStride,
+        int componentByteOffset
+    )
+    {
+        NegateComponent(loader.GetAccessorBufferSpan(accessorIndex), elementByteStride, componentByteOffset);
+
+        // The negated minimum is the new maximum and vice versa
+        var accessor = loader.GltfJson.Accessors[accessorIndex];
+        var c = componentByteOffset / sizeof(float);
+        var min = accessor.Min;
+        var max = accessor.Max;
+        if (min != null && max != null && c < min.Length && c < max.Length)
+            (min[c], max[c]) = (-max[c], -min[c]);
+    }
+
+    private static void SwapComponents(
+        GltfLoader loader,
+        int accessorIndex,
+        int elementByteStride,
+        int componentByteOffsetA,
+        int componentByteOffsetB
+    )
+    {
+        SwapComponents(
+            loader.GetAccessorBufferSpan(accessorIndex),
+            elementByteStride,
+            componentByteOffsetA,
+            componentByteOffsetB
+        );
+
+        var accessor = loader.GltfJson.Accessors[accessorIndex];
+        var a = componentByteOffsetA / sizeof(float);
+        var b = componentByteOffsetB / sizeof(float);
+        if (accessor.Min is { } min && a < min.Length && b < min.Length)
+            (min[a], min[b]) = (min[b], min[a]);
+        if (accessor.Max is { } max && a < max.Length && b < max.Length)
+            (max[a], max[b]) = (max[b], max[a]);
+    }
+
+    private static void ScaleComponent(
+        GltfLoader loader,
+        int accessorIndex,
+        int elementByteStride,
+        int componentByteOffset,
+        float scale
+    )
+    {
+        ScaleComponent(loader.GetAccessorBufferSpan(accessorIndex), elementByteStride, componentByteOffset, scale);
+
+        var accessor = loader.GltfJson.Accessors[accessorIndex];
+        var c = componentByteOffset / sizeof(float);
+        var min = accessor.Min;
+        var max = accessor.Max;
+        if (min != null && c < min.Length)
+            min[c] *= scale;
+        if (max != null && c < max.Length)
+            max[c] *= scale;
+        // A negative scale reverses the order of the two bounds
+        if (scale < 0 && min != null && max != null && c < min.Length && c < max.Length)
+            (min[c], max[c]) = (max[c], min[c]);
     }
 
     // Shared implementation for FlipXAxis / FlipYAxis / FlipZAxis.
@@ -369,17 +436,17 @@ public static partial class GltfLoaderExtensions
                 continue;
 
             if (prim.Attributes.TryGetValue("POSITION", out var posIdx) && AddToSet(processedAccessors, posIdx))
-                NegateComponent(loader.GetAccessorBufferSpan(posIdx), StrideFloat3, vecOff);
+                NegateComponent(loader, posIdx, StrideFloat3, vecOff);
 
             if (prim.Attributes.TryGetValue("NORMAL", out var normIdx) && AddToSet(processedAccessors, normIdx))
-                NegateComponent(loader.GetAccessorBufferSpan(normIdx), StrideFloat3, vecOff);
+                NegateComponent(loader, normIdx, StrideFloat3, vecOff);
 
             if (prim.Attributes.TryGetValue("TANGENT", out var tangIdx) && AddToSet(processedAccessors, tangIdx))
             {
                 // Negate the axis component and the handedness sign W: reflecting one axis flips
                 // the tangent frame orientation
-                NegateComponent(loader.GetAccessorBufferSpan(tangIdx), StrideFloat4, vecOff);
-                NegateComponent(loader.GetAccessorBufferSpan(tangIdx), StrideFloat4, OffW);
+                NegateComponent(loader, tangIdx, StrideFloat4, vecOff);
+                NegateComponent(loader, tangIdx, StrideFloat4, OffW);
             }
 
             if (prim.Indices.HasValue && AddToSet(processedAccessors, prim.Indices.Value))
@@ -393,7 +460,7 @@ public static partial class GltfLoaderExtensions
         if (gltf.Skins != null)
             foreach (var skin in gltf.Skins)
                 if (skin.InverseBindMatrices.HasValue && AddToSet(processedAccessors, skin.InverseBindMatrices.Value))
-                    NegateMatrixElementsArray(loader.GetAccessorBufferSpan(skin.InverseBindMatrices.Value), matOffsets);
+                    NegateMatrixElementsArray(loader, skin.InverseBindMatrices.Value, matOffsets);
 
         // Animation translation and rotation tracks
         if (gltf.Animations != null)
@@ -407,14 +474,14 @@ public static partial class GltfLoaderExtensions
                     channel.Target.Path == AnimationChannelTarget.PathEnum.Translation
                     && AddToSet(processedAccessors, sampler.Output)
                 )
-                    NegateComponent(loader.GetAccessorBufferSpan(sampler.Output), StrideFloat3, vecOff);
+                    NegateComponent(loader, sampler.Output, StrideFloat3, vecOff);
                 else if (
                     channel.Target.Path == AnimationChannelTarget.PathEnum.Rotation
                     && AddToSet(processedAccessors, sampler.Output)
                 )
                 {
-                    NegateComponent(loader.GetAccessorBufferSpan(sampler.Output), StrideFloat4, quatOffA);
-                    NegateComponent(loader.GetAccessorBufferSpan(sampler.Output), StrideFloat4, quatOffB);
+                    NegateComponent(loader, sampler.Output, StrideFloat4, quatOffA);
+                    NegateComponent(loader, sampler.Output, StrideFloat4, quatOffB);
                 }
             }
 
@@ -450,10 +517,10 @@ public static partial class GltfLoaderExtensions
         return m;
     }
 
-    private static void NegateMatrixElementsArray(ReadOnlySpan<byte> buffer, ReadOnlySpan<int> byteOffsets)
+    private static void NegateMatrixElementsArray(GltfLoader loader, int accessorIndex, ReadOnlySpan<int> byteOffsets)
     {
         foreach (var off in byteOffsets)
-            NegateComponent(buffer, StrideMatrix, off);
+            NegateComponent(loader, accessorIndex, StrideMatrix, off);
     }
 
     // Shared implementation for SwapXYAxes / SwapXZAxes / SwapYZAxes.
@@ -483,17 +550,17 @@ public static partial class GltfLoaderExtensions
                 continue;
 
             if (prim.Attributes.TryGetValue("POSITION", out var posIdx) && AddToSet(processedAccessors, posIdx))
-                SwapComponents(loader.GetAccessorBufferSpan(posIdx), StrideFloat3, vecOffA, vecOffB);
+                SwapComponents(loader, posIdx, StrideFloat3, vecOffA, vecOffB);
 
             if (prim.Attributes.TryGetValue("NORMAL", out var normIdx) && AddToSet(processedAccessors, normIdx))
-                SwapComponents(loader.GetAccessorBufferSpan(normIdx), StrideFloat3, vecOffA, vecOffB);
+                SwapComponents(loader, normIdx, StrideFloat3, vecOffA, vecOffB);
 
             if (prim.Attributes.TryGetValue("TANGENT", out var tangIdx) && AddToSet(processedAccessors, tangIdx))
             {
                 // Swap the two axis components; negate handedness sign W because any axis swap
                 // is a reflection (det = -1), which flips the tangent frame orientation
-                SwapComponents(loader.GetAccessorBufferSpan(tangIdx), StrideFloat4, vecOffA, vecOffB);
-                NegateComponent(loader.GetAccessorBufferSpan(tangIdx), StrideFloat4, OffW);
+                SwapComponents(loader, tangIdx, StrideFloat4, vecOffA, vecOffB);
+                NegateComponent(loader, tangIdx, StrideFloat4, OffW);
             }
 
             if (prim.Indices.HasValue && AddToSet(processedAccessors, prim.Indices.Value))
@@ -507,7 +574,7 @@ public static partial class GltfLoaderExtensions
         if (gltf.Skins != null)
             foreach (var skin in gltf.Skins)
                 if (skin.InverseBindMatrices.HasValue && AddToSet(processedAccessors, skin.InverseBindMatrices.Value))
-                    SwapMatrixElementsArray(loader.GetAccessorBufferSpan(skin.InverseBindMatrices.Value), matSwapPairs);
+                    SwapMatrixElementsArray(loader, skin.InverseBindMatrices.Value, matSwapPairs);
 
         // Animation translation and rotation tracks
         if (gltf.Animations != null)
@@ -521,7 +588,7 @@ public static partial class GltfLoaderExtensions
                     channel.Target.Path == AnimationChannelTarget.PathEnum.Translation
                     && AddToSet(processedAccessors, sampler.Output)
                 )
-                    SwapComponents(loader.GetAccessorBufferSpan(sampler.Output), StrideFloat3, vecOffA, vecOffB);
+                    SwapComponents(loader, sampler.Output, StrideFloat3, vecOffA, vecOffB);
                 else if (
                     channel.Target.Path == AnimationChannelTarget.PathEnum.Rotation
                     && AddToSet(processedAccessors, sampler.Output)
@@ -529,8 +596,8 @@ public static partial class GltfLoaderExtensions
                 {
                     // GLTF stores quaternions as float4(X, Y, Z, W): swap the two imaginary
                     // components and negate W (same reflection logic as the tangent handedness)
-                    SwapComponents(loader.GetAccessorBufferSpan(sampler.Output), StrideFloat4, vecOffA, vecOffB);
-                    NegateComponent(loader.GetAccessorBufferSpan(sampler.Output), StrideFloat4, OffW);
+                    SwapComponents(loader, sampler.Output, StrideFloat4, vecOffA, vecOffB);
+                    NegateComponent(loader, sampler.Output, StrideFloat4, OffW);
                 }
             }
 
@@ -571,10 +638,10 @@ public static partial class GltfLoaderExtensions
         return m;
     }
 
-    private static void SwapMatrixElementsArray(ReadOnlySpan<byte> buffer, ReadOnlySpan<int> swapPairs)
+    private static void SwapMatrixElementsArray(GltfLoader loader, int accessorIndex, ReadOnlySpan<int> swapPairs)
     {
         for (var i = 0; i < swapPairs.Length; i += 2)
-            SwapComponents(buffer, StrideMatrix, swapPairs[i], swapPairs[i + 1]);
+            SwapComponents(loader, accessorIndex, StrideMatrix, swapPairs[i], swapPairs[i + 1]);
     }
 
     /// <summary>Reverse triangle winding by swapping the second and third index of every triple.</summary>
