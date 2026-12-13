@@ -29,6 +29,17 @@ public static partial class Writer
     public static void SaveToFile(TextureDescriptor descriptor, string filePath)
     {
         var texture2Handle = Converter.ToKtxTexture2Handle(descriptor);
-        SaveToFile(new KtxTexture(texture2Handle), filePath);
+
+        // This texture only exists for the save. SaveToFile(ITexture) treats a KtxTexture as the caller's
+        // and leaves it alone, so it has to be destroyed here.
+        var ktxTexture = new KtxTexture(texture2Handle);
+        try
+        {
+            SaveToFile(ktxTexture, filePath);
+        }
+        finally
+        {
+            ktxTexture.Destroy();
+        }
     }
 }
