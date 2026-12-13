@@ -97,7 +97,7 @@ public static partial class NativeFileDialog
 
         byte* pathPtr;
         result = Api.OpenDialog(Native.INTERFACE_VERSION, &pathPtr, &nfdArgs);
-        return result == Result.Okay ? Utf8.GetString(pathPtr) : string.Empty;
+        return result == Result.Okay ? TakePath(pathPtr) : string.Empty;
     }
 
     /// <summary>
@@ -314,7 +314,7 @@ public static partial class NativeFileDialog
         byte* pathPtr;
         result = Api.SaveDialog(Native.INTERFACE_VERSION, &pathPtr, &nfdArgs);
 
-        return result == Result.Okay ? Utf8.GetString(pathPtr, Utf8.GetByteCount(pathPtr)) : string.Empty;
+        return result == Result.Okay ? TakePath(pathPtr) : string.Empty;
     }
 
     /// <summary>
@@ -328,26 +328,42 @@ public static partial class NativeFileDialog
         return OpenDialog(inArgs, out _);
     }
 
+    // Copies a path nfd returned into a managed string and frees nfd's copy
+    private static unsafe string TakePath(byte* pathPtr)
+    {
+        var path = Utf8.GetString(pathPtr, Utf8.GetByteCount(pathPtr));
+        Api.FreePath(pathPtr);
+        return path;
+    }
+
+    // Copies out every path in the set, then frees the set: the caller owns it once a dialog returns Okay
     internal static unsafe string[] LoadPathSet(NfdPathSet* pathSet)
     {
-        uint count;
-        if (Api.PathSet_GetCount(pathSet, &count) != Result.Okay)
-            return [];
-
-        var paths = new string[count];
-        for (uint i = 0; i < count; i++)
+        try
         {
-            byte* pathPtr;
-            if (Api.PathSet_GetPath(pathSet, i, &pathPtr) != Result.Okay)
-                paths[i] = string.Empty;
-            else
-            {
-                paths[i] = Utf8.GetString(pathPtr, Utf8.GetByteCount(pathPtr));
-                Api.PathSet_FreePath(pathPtr);
-            }
-        }
+            uint count;
+            if (Api.PathSet_GetCount(pathSet, &count) != Result.Okay)
+                return [];
 
-        return paths;
+            var paths = new string[count];
+            for (uint i = 0; i < count; i++)
+            {
+                byte* pathPtr;
+                if (Api.PathSet_GetPath(pathSet, i, &pathPtr) != Result.Okay)
+                    paths[i] = string.Empty;
+                else
+                {
+                    paths[i] = Utf8.GetString(pathPtr, Utf8.GetByteCount(pathPtr));
+                    Api.PathSet_FreePath(pathPtr);
+                }
+            }
+
+            return paths;
+        }
+        finally
+        {
+            Api.PathSet_Free(pathSet);
+        }
     }
 
     internal static partial class Native
