@@ -243,13 +243,15 @@ public static unsafe partial class RenderDoc
             return false;
         }
 
-        path = new String8(pathSpan);
+        // The last byte is the terminator native wrote; the path is everything before it
+        path = new String8(pathSpan.IsEmpty ? pathSpan : pathSpan[..^1]);
         time = DateTimeOffset.FromUnixTimeSeconds((long)timestamp).DateTime;
         return true;
     }
 
-    // Bytes TryGetCapture hands to the native GetCapture for a reported pathlength
-    internal static int CapturePathBufferSize(uint pathlength) => (int)pathlength - 1; // -1 because pathlength includes the null-terminator
+    // Bytes TryGetCapture hands to the native GetCapture for a reported pathlength. pathlength counts the
+    // null-terminator and native writes it, so the buffer has to hold all of it.
+    internal static int CapturePathBufferSize(uint pathlength) => (int)pathlength;
 
     public static bool GetCaptureOptionBool(CaptureOption opt) => Api->GetCaptureOptionU32(opt) != 0;
 

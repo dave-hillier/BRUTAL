@@ -10,6 +10,7 @@ public class TryGetCaptureTests : IDisposable
 
     [Theory]
     [InlineData("/tmp/captures/frame_0001_abcdef.rdc")]
+    [InlineData("/tmp/0123456789abcdef0123456.rdc")] // 32 bytes: crashed the test host before the fix
     [InlineData("a")]
     public void TryGetCapture_gives_native_a_buffer_big_enough_for_what_it_writes(string capturePath)
     {
