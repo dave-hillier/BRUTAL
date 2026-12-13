@@ -10,19 +10,16 @@ public static partial class Writer
             return;
         }
 
-        SaveToFile(
-            new TextureDescriptor
-            {
-                Data = texture.Data,
-                Extent = texture.Extent,
-                Format = texture.Format,
-                LayerCount = texture.LayerCount,
-                FaceCount = texture.FaceCount,
-                MipmapCount = texture.LevelCount,
-                IsCubemap = texture.IsCubemap,
-            },
-            filePath
-        );
+        // Convert image by image. The texture's Data is not necessarily laid out the way GLI lays it out.
+        var converted = texture.ToGliTexture();
+        try
+        {
+            SaveToFileImpl(converted, filePath);
+        }
+        finally
+        {
+            converted.Destroy();
+        }
     }
 
     public static void SaveToFile(TextureDescriptor descriptor, string filePath)

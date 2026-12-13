@@ -15,7 +15,18 @@ public static class GliConversionUtils
             GliApi.Gli.Swizzles.Identity
         );
         var outTexture = new GliTexture(gliNative);
-        texture.Data.CopyTo(outTexture.Data);
+
+        // Copy image by image. The source's Data is not necessarily laid out the way GLI lays it out.
+        try
+        {
+            TextureImageCopy.CopyImages(texture, outTexture);
+        }
+        catch
+        {
+            outTexture.Destroy();
+            throw;
+        }
+
         return outTexture;
     }
 

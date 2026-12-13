@@ -43,17 +43,44 @@ public static partial class Writer
         }
         else
         {
+            var dataType = texture.Format.ToStbDataType();
+            var channels = NumChannels(texture.Format);
             SaveToFile(
                 filePath,
-                texture.Format.ToStbDataType(),
+                dataType,
                 texture.Width,
                 texture.Height,
-                NumChannels(texture.Format),
-                texture.Data,
+                channels,
+                BaseImageWithTightRows(texture, texture.Width * channels * BytesPerChannel(dataType)),
                 saveInfo
             );
         }
     }
+
+    // Stb writes a single image whose rows follow each other without padding. Data of another texture type
+    // can start with a different mip level and can have padded rows, so take the base image and close up
+    // its rows if needed.
+    private static ReadOnlySpan<byte> BaseImageWithTightRows(ITexture texture, int tightRowPitch)
+    {
+        var image = texture.ImageData(0, 0, 0);
+        var tightSize = tightRowPitch * texture.Height;
+        if (image.Length == tightSize)
+            return image;
+
+        var tight = new byte[tightSize];
+        if (!TextureImageCopy.TryCopyRows(image, (int)texture.RowPitch(0), tight, tightRowPitch, out var reason))
+            throw new StbTextureWriteException($"Cannot read the texture's base image. {reason}");
+        return tight;
+    }
+
+    private static int BytesPerChannel(StbApi.Stb.DataType dataType) =>
+        dataType switch
+        {
+            StbApi.Stb.DataType._8Bit => 1,
+            StbApi.Stb.DataType._16Bit => 2,
+            StbApi.Stb.DataType.Float => 4,
+            _ => throw new ArgumentOutOfRangeException(nameof(dataType), dataType, "Unknown Stb data type"),
+        };
 
     internal static void SaveToFile(
         string filePath,
