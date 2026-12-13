@@ -277,7 +277,8 @@ public class GltfLoader : IGltfCachedLoader, IDisposable
             GetOrLoadBuffer(i);
         var buffers = Array.ConvertAll(LoadedBuffers, b => b!);
 
-        using var wb = new BinaryWriter(outputStream);
+        // The stream belongs to the caller, so it is left open (as SaveAsGltf does)
+        using var wb = new BinaryWriter(outputStream, System.Text.Encoding.UTF8, leaveOpen: true);
         if (ExternalResolveImage is not null)
             workingCopy.SaveBinaryModelPacked(wb, buffers, ExternalResolveImage);
         else
