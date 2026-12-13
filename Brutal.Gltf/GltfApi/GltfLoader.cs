@@ -191,6 +191,7 @@ public class GltfLoader : IGltfCachedLoader, IDisposable
                 {
                     Image.MimeTypeJpeg => TextureLoader.FormatType.Jpg,
                     Image.MimeTypePng => TextureLoader.FormatType.Png,
+                    Image.MimeTypeKtx2 => TextureLoader.FormatType.Ktx2,
                     _ => throw new NotSupportedException(
                         $"Image at index {imageIndex} has MIME type '{image.MimeType}', which this loader cannot decode."
                     ),
