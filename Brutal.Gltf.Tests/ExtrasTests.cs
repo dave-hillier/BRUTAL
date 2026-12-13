@@ -66,4 +66,21 @@ public class ExtrasTests
         Assert.Equal(42, extras.GetProperty("health").GetInt32());
         Assert.Equal(3, extras.GetProperty("nested").GetProperty("list").GetArrayLength());
     }
+
+    [Fact]
+    public void Extras_Value_ExposesTheLoadedJson()
+    {
+        var model = GltfUtility.DeserializeModelJson(ModelWithNodeExtras("""{ "health": 42 }"""));
+
+        Assert.Equal(42, model.Nodes[0].Extras.Value.GetProperty("health").GetInt32());
+    }
+
+    [Fact]
+    public void Extras_CreatedInCodeWithoutValue_IsWrittenAsEmptyObject()
+    {
+        var model = GltfUtility.DeserializeModelJson(ModelWithNodeExtras("1"));
+        model.Nodes[0].Extras = new Extras();
+
+        Assert.Equal("{}", NodeExtrasOf(model.SerializeModelJson()).GetRawText());
+    }
 }
