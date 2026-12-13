@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Text.Json;
 using Brutal.GltfApi;
 
@@ -186,5 +188,23 @@ public class GltfUtilityTests
 
         var node = root.GetProperty("nodes")[0];
         Assert.Equal(["extensions"], node.EnumerateObject().Select(p => p.Name));
+    }
+
+    // The ShouldSerializeX() methods are only reached through reflection, so each type declaring one must be
+    // listed in a DynamicDependency or trimming and Native AOT strip them and defaults get written again.
+    [Fact]
+    public void Every_type_with_ShouldSerialize_methods_is_kept_for_trimming()
+    {
+        var modifier = typeof(GltfUtility).GetMethod("HonorShouldSerializeMethods", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var kept = modifier.GetCustomAttributes<DynamicDependencyAttribute>().Select(a => a.Type).ToHashSet();
+
+        var declaring = typeof(GltfApi.Gltf)
+            .Assembly.GetTypes()
+            .Where(t =>
+                t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                    .Any(m => m.Name.StartsWith("ShouldSerialize", StringComparison.Ordinal))
+            );
+
+        Assert.Empty(declaring.Where(t => !kept.Contains(t)).Select(t => t.FullName));
     }
 }
