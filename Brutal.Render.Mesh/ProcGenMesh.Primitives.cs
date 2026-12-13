@@ -395,9 +395,22 @@ public static partial class ProcGenMeshLibrary
                 var angle0 = i * step;
                 var angle1 = (i + 1) * step;
 
-                uvPtr[vIndex++] = uvOrigin + new float2(MathF.Cos(angle0), MathF.Sin(angle0)) * 0.5f;
-                uvPtr[vIndex++] = uvOrigin + new float2(MathF.Cos(angle1), MathF.Sin(angle1)) * 0.5f;
-                uvPtr[vIndex++] = uvOrigin;
+                var uv0 = uvOrigin + new float2(MathF.Cos(angle0), MathF.Sin(angle0)) * 0.5f;
+                var uv1 = uvOrigin + new float2(MathF.Cos(angle1), MathF.Sin(angle1)) * 0.5f;
+
+                // Same vertex order as the positions above
+                if (flip)
+                {
+                    uvPtr[vIndex++] = uv0;
+                    uvPtr[vIndex++] = uvOrigin;
+                    uvPtr[vIndex++] = uv1;
+                }
+                else
+                {
+                    uvPtr[vIndex++] = uv0;
+                    uvPtr[vIndex++] = uv1;
+                    uvPtr[vIndex++] = uvOrigin;
+                }
             }
         }
 
