@@ -36,6 +36,30 @@ public static partial class Loader
             );
         }
 
+        return TranscodeIfNeeded(textureHandle, loadSettings);
+    }
+
+    public static KtxTexture LoadFromMemory(ReadOnlySpan<byte> data, LoadSettings? loadData = null)
+    {
+        var loadSettings = loadData ?? LoadSettings.Default;
+
+        // The version-agnostic create reads both KTX version 1 and version 2 data, as LoadFromFile does.
+        var createResult = KtxApi.KtxTexture.CreateFromMemory(data, LoadFlags(loadSettings), out var textureHandle);
+        if (createResult != KtxErrorCode.Success)
+        {
+            textureHandle.Dispose();
+            throw new KtxTextureException("Failed to create texture from memory", createResult);
+        }
+
+        return TranscodeIfNeeded(textureHandle, loadSettings);
+    }
+
+    /// <summary>
+    /// Wraps a freshly created handle in a KtxTexture, transcoding it first if it is supercompressed.
+    /// Disposes the handle if transcoding fails.
+    /// </summary>
+    private static KtxTexture TranscodeIfNeeded(KtxTextureHandle textureHandle, LoadSettings loadSettings)
+    {
         if (!textureHandle.NeedsTranscoding())
             return new KtxTexture(textureHandle);
 
@@ -45,17 +69,6 @@ public static partial class Loader
 
         textureHandle.Dispose();
         throw new KtxTextureException($"Failed to transcode supercompressed texture. KtxErrorCode:{result}");
-    }
-
-    public static KtxTexture LoadFromMemory(ReadOnlySpan<byte> data, LoadSettings? loadData = null)
-    {
-        var loadSettings = loadData ?? new LoadSettings();
-
-        var createResult = KtxTexture2.CreateFromMemory(data, LoadFlags(loadSettings), out var texture2Handle);
-        if (createResult != KtxErrorCode.Success)
-            throw new KtxTextureException("Failed to create texture from memory", createResult);
-
-        return new KtxTexture(texture2Handle);
     }
 
     public class LoadSettings : TextureLoadSettings
