@@ -193,7 +193,7 @@ public class RenderDocWindow
                 {
                     var value = (int)(uint)option.GetValue(null)!; // TODO actually uint...
                     if (ImGui.InputInt(option.Name, ref value))
-                        option.SetValue(null, value);
+                        SetUIntOption(option, value);
                 }
             }
 
@@ -260,6 +260,13 @@ public class RenderDocWindow
 
             ImGui.TreePop();
         }
+    }
+
+    // Writes a uint capture option back from the int the input box edits. Reflection will not convert
+    // an int to a uint, and a negative entry has no uint meaning, so it is clamped to zero.
+    internal static void SetUIntOption(System.Reflection.PropertyInfo option, int value)
+    {
+        option.SetValue(null, (uint)Math.Max(0, value));
     }
 
     static bool EnumFlagField(ImString label, ref OverlayBits value)
