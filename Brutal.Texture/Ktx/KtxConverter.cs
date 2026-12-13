@@ -16,9 +16,11 @@ public static partial class Converter
     /// <returns>The KTX Version 2 texture created from the source texture</returns>
     public static KtxTexture ToV2KtxTexture(ITexture texture)
     {
+        // Only the shape of the texture is described here. The texel data is copied image by image below,
+        // because the source's Data is not necessarily laid out the way KTX version 2 lays it out.
         var saveData = new TextureDescriptor
         {
-            Data = texture.Data,
+            Data = default,
             Extent = texture.Extent,
             Format = texture.Format,
             LayerCount = texture.LayerCount,
@@ -27,7 +29,18 @@ public static partial class Converter
             IsCubemap = texture.IsCubemap,
         };
 
-        return new KtxTexture(ToKtxTexture2Handle(saveData));
+        var ktxTexture = new KtxTexture(CreateKtxTexture2Handle(saveData));
+        try
+        {
+            TextureImageCopy.CopyImages(texture, ktxTexture);
+        }
+        catch
+        {
+            ktxTexture.Destroy();
+            throw;
+        }
+
+        return ktxTexture;
     }
 
     /// <summary>
@@ -39,6 +52,24 @@ public static partial class Converter
     /// <exception cref="KtxTextureException">Thrown if the texture could not be created, or
     /// the new texture data size is different to the source data size</exception>
     internal static unsafe KtxTexture2Handle ToKtxTexture2Handle(TextureDescriptor descriptor)
+    {
+        var texture2Handle = CreateKtxTexture2Handle(descriptor);
+
+        if (descriptor.Data.Length != (int)texture2Handle.GetDataSize())
+            throw new KtxTextureException(
+                $"Size mismatch. Brutal.Ktx allocated {texture2Handle.GetDataSize()} bytes but the save data had {descriptor.Data.Length}"
+            );
+
+        descriptor.Data.CopyTo(new Span<byte>(texture2Handle.GetData(), (int)texture2Handle.GetDataSize()));
+
+        return texture2Handle;
+    }
+
+    /// <summary>
+    /// Creates a KTX version 2 texture handle with storage for the texture a TextureDescriptor describes.
+    /// The descriptor's Data is not used and the storage is left unset.
+    /// </summary>
+    private static KtxTexture2Handle CreateKtxTexture2Handle(TextureDescriptor descriptor)
     {
         ValidateSaveInfo(descriptor);
 
@@ -71,13 +102,6 @@ public static partial class Converter
                 $"Failed to create texture to save. KtxErrorCode:{createResult}",
                 createResult
             );
-
-        if (descriptor.Data.Length != (int)texture2Handle.GetDataSize())
-            throw new KtxTextureException(
-                $"Size mismatch. Brutal.Ktx allocated {texture2Handle.GetDataSize()} bytes but the save data had {descriptor.Data.Length}"
-            );
-
-        descriptor.Data.CopyTo(new Span<byte>(texture2Handle.GetData(), (int)texture2Handle.GetDataSize()));
 
         return texture2Handle;
     }
