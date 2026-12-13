@@ -63,6 +63,10 @@ namespace Brutal.ImGuiApi
             {
                 fixed (ImGuiTextFilter* target_fixed = &target)
                 {
+                    // Hand edit (the generator is not in this repo): Build() stores pointers into this
+                    // struct's own InputBuf, and a managed struct can be copied or moved after it was
+                    // built. Rebuild at the pinned address so the ranges point into this instance.
+                    PInvoke.ImGuiTextFilter_Build(target_fixed);
                     return PInvoke.ImGuiTextFilter_PassFilter(target_fixed, text_fixed, text_fixed + text.Length);
                 }
             }

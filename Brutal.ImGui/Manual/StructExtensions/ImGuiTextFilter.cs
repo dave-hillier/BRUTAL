@@ -13,8 +13,9 @@ public partial struct ImGuiTextFilter
             {
                 var target = new Span<byte>(inputBufPtr, InputBufSize);
                 var source = defaultFilter.AsSpan();
-                if (source.Length > InputBufSize)
-                    source = source[..InputBufSize];
+                // Leave room for the terminator: InputBuf is a C string.
+                if (source.Length > InputBufSize - 1)
+                    source = source[..(InputBufSize - 1)];
                 source.CopyTo(target);
                 this.Build();
             }
