@@ -1,4 +1,5 @@
-﻿using Brutal.TextureApi.Gli;
+﻿using System.Runtime.CompilerServices;
+using Brutal.TextureApi.Gli;
 using Brutal.TextureApi.Ktx;
 using Brutal.TextureApi.Stb;
 
@@ -118,6 +119,12 @@ public static partial class TextureLoader
     /// <exception cref="ArgumentException">Thrown if texture was not loaded by this TextureLoader</exception>
     public static void Unload(ITexture texture)
     {
+        // Only textures this loader handed out, and has not unloaded yet, are in the table.
+        if (!LoadedTextures.Remove(texture))
+            throw new ArgumentException(
+                $"Cannot unload a texture that was not loaded by TextureLoader. texture: {texture}"
+            );
+
         switch (texture)
         {
             case KtxTexture ktxTexture:
@@ -276,6 +283,7 @@ public static partial class TextureLoader
 
     private static void RecordLoadedTexture(ITexture texture)
     {
+        LoadedTextures.Add(texture, LoadedMarker);
         Interlocked.Increment(ref _currentLoadedCount);
         Interlocked.Increment(ref _totalLoadedCount);
         Diagnostics.Track(texture);
@@ -304,6 +312,10 @@ public static partial class TextureLoader
     private const int DefaultFriendlyStackFrameCount = 5;
     private static readonly Dictionary<string, FormatType> ExtensionToFormat;
     private static readonly Dictionary<FormatType, string> FormatToExtension;
+
+    // Textures loaded and not yet unloaded. Keys are held weakly and compared by reference.
+    private static readonly ConditionalWeakTable<ITexture, object> LoadedTextures = new();
+    private static readonly object LoadedMarker = new();
     private static ulong _totalLoadedCount;
     private static ulong _currentLoadedCount;
 
