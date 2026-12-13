@@ -50,7 +50,14 @@ namespace Brutal.VulkanApi.Vma
             var result = this.MapMemory(allocationInfo, &mapped);
             if (result != VkResult.Success)
                 throw new Exception("Failed to map memory");
-            return mapped;
+            return MappedRegionPointer(mapped, allocationMapInfo);
+        }
+
+        // What MapMemory returns, given the pointer vmaMapMemory produced (the start of the allocation).
+        // Separated out so it can be tested without the VMA native library.
+        internal static unsafe Ptr MappedRegionPointer(void* allocationStart, in AllocationMapInfo allocationMapInfo)
+        {
+            return allocationStart;
         }
 
         public unsafe void UnmapMemory(in AllocationMapInfo allocationMapInfo)
