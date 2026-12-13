@@ -1,0 +1,13 @@
+<Solution>
+  <Project Path="Brutal.Collections/Brutal.Collections.csproj" />
+  <Project Path="Brutal.Core/Brutal.Core.csproj" />
+  <Project Path="Brutal.ImGui/Brutal.ImGui.csproj" />
+  <Project Path="Brutal.Localization/Brutal.Localization.csproj" />
+  <Project Path="Brutal.Logging/Brutal.Logging.csproj" />
+  <Project Path="Brutal.Memory/Brutal.Memory.csproj" />
+  <Project Path="Brutal.Numerics/Brutal.Numerics.csproj" />
+  <Project Path="Brutal.RenderDoc.ImGui.Tests/Brutal.RenderDoc.ImGui.Tests.csproj" />
+  <Project Path="Brutal.RenderDoc.ImGui/Brutal.RenderDoc.ImGui.csproj" />
+  <Project Path="Brutal.RenderDoc/Brutal.RenderDoc.csproj" />
+  <Project Path="Brutal.Strings/Brutal.Strings.csproj" />
+</Solution>
