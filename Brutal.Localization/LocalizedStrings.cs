@@ -51,6 +51,8 @@ public class LocalizedStrings
         lock (_lock)
         {
             _lStringProvider = stringProvider;
+            List<LStringId>? rejectedIds = null;
+            Exception? firstRejection = null;
             foreach (var (key, lString) in _stringInstances)
             {
                 if (!_lStringProvider(lString, out var localizedString))
@@ -59,8 +61,25 @@ public class LocalizedStrings
                     continue;
                 }
 
-                lString.Localize(localizedString);
+                try
+                {
+                    lString.Localize(localizedString);
+                }
+                catch (ArgumentException e)
+                {
+                    // One rejected translation must not stop the remaining strings being localized:
+                    // fall back to the template for this one, carry on, and report once at the end.
+                    lString.RemoveLocalization();
+                    (rejectedIds ??= []).Add(key);
+                    firstRejection ??= e;
+                }
             }
+
+            if (rejectedIds is not null)
+                throw new ArgumentException(
+                    $"Rejected the localized string for LString id(s): {string.Join(", ", rejectedIds)}. They keep their template string; all other LStrings were localized.",
+                    firstRejection
+                );
         }
     }
 
@@ -114,20 +133,20 @@ public class LocalizedStrings
 
         lock (_lock)
         {
-            var lString = new LString(id, templateString, _replacementPattern);
-            if (!_stringInstances.TryAdd(lString.Id, lString))
+            if (_stringInstances.ContainsKey(id))
                 throw new ArgumentException($"Duplicate LString with id {id}");
 
-            if (!HasStringProvider)
-                return lString;
-
-            if (!_lStringProvider!(lString, out var localizedString))
+            // Register only once the LString is fully built and localized, so a throw leaves nothing behind.
+            var lString = new LString(id, templateString, _replacementPattern);
+            if (HasStringProvider)
             {
-                DefaultCategory.Log.Debug($"Missing string with id {lString.Id}");
-                return lString;
+                if (_lStringProvider!(lString, out var localizedString))
+                    lString.Localize(localizedString);
+                else
+                    DefaultCategory.Log.Debug($"Missing string with id {lString.Id}");
             }
 
-            lString.Localize(localizedString);
+            _stringInstances.Add(lString.Id, lString);
             return lString;
         }
     }
