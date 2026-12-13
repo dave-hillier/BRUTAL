@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>preview</LangVersion>
+    <RootNamespace>Brutal</RootNamespace>
+    <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Ahwoo.BRUTAL.ImGui.Native" Version="2026.10.3" />
+    <PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Brutal.Core\Brutal.Core.csproj" />
+    <ProjectReference Include="..\Brutal.Localization\Brutal.Localization.csproj" />
+    <ProjectReference Include="..\Brutal.Memory\Brutal.Memory.csproj" />
+    <ProjectReference Include="..\Brutal.Numerics\Brutal.Numerics.csproj" />
+    <ProjectReference Include="..\Brutal.Strings\Brutal.Strings.csproj" />
+  </ItemGroup>
+
+</Project>

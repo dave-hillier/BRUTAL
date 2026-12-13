@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>preview</LangVersion>
+    <RootNamespace>Brutal</RootNamespace>
+    <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" Version="2.0.9" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Brutal.ImGui\Brutal.ImGui.csproj" />
+    <ProjectReference Include="..\Brutal.ImGui.Extensions\Brutal.ImGui.Extensions.csproj" />
+    <ProjectReference Include="..\Brutal.Logging\Brutal.Logging.csproj" />
+  </ItemGroup>
+
+</Project>

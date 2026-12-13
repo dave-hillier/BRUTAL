@@ -21,7 +21,7 @@ public static class ImGuiUtils
 
         var cursorPos = ImGui.GetCursorPos();
         ImGui.SetCursorPos(cursorPos - new float2(-1, -1));
-        ImGui.PushStyleColor(ImGuiCol.Text, 0);
+        ImGui.PushStyleColor(ImGuiCol.Text, ConsoleColor.Integer.Black);
         ImGui.Text(text);
         ImGui.PopStyleColor();
         ImGui.SetCursorPos(cursorPos);
