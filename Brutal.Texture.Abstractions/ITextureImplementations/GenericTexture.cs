@@ -95,9 +95,11 @@ public class GenericTexture : ITexture
     {
         if (info is { LevelCount: 1, LayerCount: 1, FaceCount: 1 } && levelRanges.IsEmpty)
         {
-            if (memAllocSize.Bytes % ((nuint)info.Extent.X * (nuint)info.Extent.Y * (nuint)info.Extent.Z) != 0)
+            // Sizes are in blocks: one texel for uncompressed formats, e.g. 4x4 texels for BC formats.
+            var blocks = ImageExtent.InBlocks(info.Extent, info.Format.Descriptor().BlockExtent);
+            if (memAllocSize.Bytes % ((nuint)blocks.X * (nuint)blocks.Y * (nuint)blocks.Z) != 0)
                 throw new TextureException(
-                    $"Memory byte size ({memAllocSize.Bytes} is not a multiple of (X * Y * Z extents)"
+                    $"Memory byte size ({memAllocSize.Bytes}) is not a multiple of the extent in blocks (X * Y * Z)"
                 );
 
             var key = Key(0, 0, 0);
@@ -107,7 +109,7 @@ public class GenericTexture : ITexture
                     key,
                     ByteSize.Zero,
                     memAllocSize,
-                    ByteSize.Of(memAllocSize.Bytes / (nuint)info.Extent.Z / (nuint)info.Extent.Y)
+                    ByteSize.Of(memAllocSize.Bytes / (nuint)blocks.Z / (nuint)blocks.Y)
                 ),
             };
         }
