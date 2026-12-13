@@ -48,6 +48,7 @@ public static partial class GltfLoaderExtensions
     ///   <item>Mesh vertex positions and normals (Z negated)</item>
     ///   <item>Mesh tangents (Z negated, handedness sign W negated)</item>
     ///   <item>Index buffers (triangle winding reversed)</item>
+    ///   <item>Vertex attributes of triangle primitives without an index buffer (second and third vertex of each triangle exchanged, which reverses the winding)</item>
     ///   <item>Skin inverse bind matrices (Z row and Z column negated)</item>
     ///   <item>Animation translation tracks (Z negated)</item>
     ///   <item>Animation rotation tracks (X, Y components negated)</item>
@@ -67,6 +68,7 @@ public static partial class GltfLoaderExtensions
     ///   <item>Mesh vertex positions and normals (Z negated)</item>
     ///   <item>Mesh tangents (Z negated, handedness sign W negated)</item>
     ///   <item>Index buffers (triangle winding reversed)</item>
+    ///   <item>Vertex attributes of triangle primitives without an index buffer (second and third vertex of each triangle exchanged, which reverses the winding)</item>
     ///   <item>Skin inverse bind matrices (Z row and Z column negated)</item>
     ///   <item>Animation translation tracks (Z negated)</item>
     ///   <item>Animation rotation tracks (X, Y components negated)</item>
@@ -87,6 +89,7 @@ public static partial class GltfLoaderExtensions
     ///   <item>Mesh vertex positions and normals (X negated)</item>
     ///   <item>Mesh tangents (X negated, handedness sign W negated)</item>
     ///   <item>Index buffers (triangle winding reversed)</item>
+    ///   <item>Vertex attributes of triangle primitives without an index buffer (second and third vertex of each triangle exchanged, which reverses the winding)</item>
     ///   <item>Skin inverse bind matrices (X row and X column negated)</item>
     ///   <item>Animation translation tracks (X negated)</item>
     ///   <item>Animation rotation tracks (Y, Z components negated)</item>
@@ -107,6 +110,7 @@ public static partial class GltfLoaderExtensions
     ///   <item>Mesh vertex positions and normals (Y negated)</item>
     ///   <item>Mesh tangents (Y negated, handedness sign W negated)</item>
     ///   <item>Index buffers (triangle winding reversed)</item>
+    ///   <item>Vertex attributes of triangle primitives without an index buffer (second and third vertex of each triangle exchanged, which reverses the winding)</item>
     ///   <item>Skin inverse bind matrices (Y row and Y column negated)</item>
     ///   <item>Animation translation tracks (Y negated)</item>
     ///   <item>Animation rotation tracks (X, Z components negated)</item>
@@ -127,6 +131,7 @@ public static partial class GltfLoaderExtensions
     ///   <item>Mesh vertex positions and normals (Y and Z swapped)</item>
     ///   <item>Mesh tangents (Y and Z swapped, handedness sign W negated)</item>
     ///   <item>Index buffers (triangle winding reversed)</item>
+    ///   <item>Vertex attributes of triangle primitives without an index buffer (second and third vertex of each triangle exchanged, which reverses the winding)</item>
     ///   <item>Skin inverse bind matrices (Y and Z rows and columns swapped)</item>
     ///   <item>Animation translation tracks (Y and Z swapped)</item>
     ///   <item>Animation rotation tracks (Y and Z components swapped, W negated)</item>
@@ -147,6 +152,7 @@ public static partial class GltfLoaderExtensions
     ///   <item>Mesh vertex positions and normals (X and Y swapped)</item>
     ///   <item>Mesh tangents (X and Y swapped, handedness sign W negated)</item>
     ///   <item>Index buffers (triangle winding reversed)</item>
+    ///   <item>Vertex attributes of triangle primitives without an index buffer (second and third vertex of each triangle exchanged, which reverses the winding)</item>
     ///   <item>Skin inverse bind matrices (X and Y rows and columns swapped)</item>
     ///   <item>Animation translation tracks (X and Y swapped)</item>
     ///   <item>Animation rotation tracks (X and Y components swapped, W negated)</item>
@@ -167,6 +173,7 @@ public static partial class GltfLoaderExtensions
     ///   <item>Mesh vertex positions and normals (X and Z swapped)</item>
     ///   <item>Mesh tangents (X and Z swapped, handedness sign W negated)</item>
     ///   <item>Index buffers (triangle winding reversed)</item>
+    ///   <item>Vertex attributes of triangle primitives without an index buffer (second and third vertex of each triangle exchanged, which reverses the winding)</item>
     ///   <item>Skin inverse bind matrices (X and Z rows and columns swapped)</item>
     ///   <item>Animation translation tracks (X and Z swapped)</item>
     ///   <item>Animation rotation tracks (X and Z components swapped, W negated)</item>
@@ -350,6 +357,7 @@ public static partial class GltfLoaderExtensions
     )
     {
         var gltf = loader.GltfJson;
+        var nonIndexedTriangleAccessors = FindNonIndexedTriangleAccessors(gltf);
         var processedAccessors = ArrayPool<bool>.Shared.Rent(gltf.Accessors.Length);
         Array.Clear(processedAccessors, 0, gltf.Accessors.Length);
 
@@ -388,6 +396,10 @@ public static partial class GltfLoaderExtensions
                     gltf.Accessors[prim.Indices.Value].ComponentType
                 );
         }
+
+        // Triangles drawn without an index buffer: reverse the winding in the vertex data itself
+        foreach (var accessorIndex in nonIndexedTriangleAccessors)
+            FlipTriangleWindingOfVertices(loader, accessorIndex);
 
         // Skin inverse bind matrices
         if (gltf.Skins != null)
@@ -464,6 +476,7 @@ public static partial class GltfLoaderExtensions
     private static void SwapAxesImpl(GltfLoader loader, int vecOffA, int vecOffB, ReadOnlySpan<int> matSwapPairs)
     {
         var gltf = loader.GltfJson;
+        var nonIndexedTriangleAccessors = FindNonIndexedTriangleAccessors(gltf);
         var processedAccessors = ArrayPool<bool>.Shared.Rent(gltf.Accessors.Length);
         Array.Clear(processedAccessors, 0, gltf.Accessors.Length);
 
@@ -502,6 +515,10 @@ public static partial class GltfLoaderExtensions
                     gltf.Accessors[prim.Indices.Value].ComponentType
                 );
         }
+
+        // Triangles drawn without an index buffer: reverse the winding in the vertex data itself
+        foreach (var accessorIndex in nonIndexedTriangleAccessors)
+            FlipTriangleWindingOfVertices(loader, accessorIndex);
 
         // Skin inverse bind matrices
         if (gltf.Skins != null)
@@ -605,6 +622,72 @@ public static partial class GltfLoaderExtensions
                         (span[i + 1], span[i + 2]) = (span[i + 2], span[i + 1]);
                     break;
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Collects the vertex attribute accessors (including morph targets) of every triangle-list
+    /// primitive that has no index buffer. Their winding can only be reversed by reordering the
+    /// vertices themselves.
+    /// </summary>
+    /// <exception cref="NotSupportedException">
+    /// One of those accessors is also used by a primitive that has an index buffer or another
+    /// topology, so its vertices cannot be reordered without breaking that primitive.
+    /// </exception>
+    private static HashSet<int> FindNonIndexedTriangleAccessors(Gltf gltf)
+    {
+        var reorder = new HashSet<int>();
+        var keepOrder = new HashSet<int>();
+        foreach (var mesh in gltf.Meshes)
+        foreach (var prim in mesh.Primitives)
+        {
+            if (prim == null)
+                continue;
+
+            var set =
+                !prim.Indices.HasValue && prim.Mode == MeshPrimitive.ModeEnum.Triangles ? reorder : keepOrder;
+            foreach (var accessorIndex in prim.Attributes.Values)
+                set.Add(accessorIndex);
+            if (prim.Targets != null)
+                foreach (var target in prim.Targets)
+                foreach (var accessorIndex in target.Values)
+                    set.Add(accessorIndex);
+        }
+
+        foreach (var accessorIndex in reorder)
+            if (keepOrder.Contains(accessorIndex))
+                throw new NotSupportedException(
+                    $"Accessor {accessorIndex} is shared by a triangle primitive without indices and a primitive "
+                        + "with indices or another topology; the winding of the former cannot be reversed"
+                );
+
+        return reorder;
+    }
+
+    /// <summary>
+    /// Reverse triangle winding of non-indexed vertex data by exchanging the second and third
+    /// element of every triple.
+    /// </summary>
+    private static unsafe void FlipTriangleWindingOfVertices(GltfLoader loader, int accessorIndex)
+    {
+        var accessor = loader.GltfJson.Accessors[accessorIndex];
+        if (accessor.Count < 3)
+            return;
+
+        var buffer = loader.GetAccessorBufferSpan(accessorIndex);
+        // Elements can be further apart than their size when the buffer view is interleaved; only
+        // this accessor's own bytes are exchanged.
+        var stride = buffer.Length / accessor.Count;
+        var elementSize = Math.Min((int)accessor.ElementSize(), stride);
+        fixed (byte* ptr = &MemoryMarshal.GetReference(buffer))
+        {
+            for (var i = 0; i + 2 < accessor.Count; i += 3)
+            {
+                var second = new Span<byte>(ptr + (i + 1) * stride, elementSize);
+                var third = new Span<byte>(ptr + (i + 2) * stride, elementSize);
+                for (var b = 0; b < elementSize; b++)
+                    (second[b], third[b]) = (third[b], second[b]);
             }
         }
     }
