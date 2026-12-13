@@ -478,13 +478,33 @@ public static partial class ProcGenMeshLibrary
     public static void CalculateTangents(in ProcGenMesh mesh, NativeStrideList outTangents)
     {
         if (mesh is { OutIndices: not null, OutUVs: not null, OutNormals: not null })
+        {
+            Span<int> indices;
+            if (mesh.Indices32Bit)
+            {
+                indices = mesh.OutIndices.ToSpan<int>();
+            }
+            else if (mesh.Indices16Bit)
+            {
+                // The shared routine works on 32-bit indices: widen a copy
+                var indices16 = mesh.OutIndices.ToSpan<ushort>();
+                indices = new int[indices16.Length];
+                for (var i = 0; i < indices16.Length; i++)
+                    indices[i] = indices16[i];
+            }
+            else
+            {
+                throw new Exception($"Unsupported index stride: {mesh.OutIndices.Stride}");
+            }
+
             CalculateTangents(
                 outTangents,
                 mesh.OutPositions.ToSpan<float3>(),
-                mesh.OutIndices.ToSpan<int>(),
+                indices,
                 mesh.OutNormals.ToSpan<float3>(),
                 mesh.OutUVs.ToSpan<float2>()
             );
+        }
         else if (mesh.OutNormals != null)
             CalculateTangents(outTangents, mesh.OutNormals.ToSpan<float3>());
         else
