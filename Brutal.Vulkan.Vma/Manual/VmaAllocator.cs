@@ -57,7 +57,8 @@ namespace Brutal.VulkanApi.Vma
         // Separated out so it can be tested without the VMA native library.
         internal static unsafe Ptr MappedRegionPointer(void* allocationStart, in AllocationMapInfo allocationMapInfo)
         {
-            return allocationStart;
+            // vmaMapMemory maps the whole allocation; the caller asked for a region inside it
+            return ((Ptr)allocationStart).Offset(allocationMapInfo.Region.Offset);
         }
 
         public unsafe void UnmapMemory(in AllocationMapInfo allocationMapInfo)
