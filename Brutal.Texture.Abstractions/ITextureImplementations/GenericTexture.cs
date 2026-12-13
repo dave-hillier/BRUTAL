@@ -147,12 +147,7 @@ public class GenericTexture : ITexture
         _data = data.AsPointer();
         _dataSize = ByteSize.Of(data);
 
-        _imageMemory = BuildImageMemoryRangesFromTextureMips(texture);
-
-        _rowPitches = new ByteSize[texture.LevelCount];
-        for (var level = 0; level < texture.LevelCount; ++level)
-            _rowPitches[level] = texture.RowPitch(level);
-
+        // Key() reads the layer and face counts from _info, so it must be set before the lookup is built.
         _info = new CreateInfo
         {
             Format = texture.Format,
@@ -164,6 +159,12 @@ public class GenericTexture : ITexture
             IsArray = texture.IsArray,
             DimensionCount = texture.DimensionCount,
         };
+
+        _imageMemory = BuildImageMemoryRangesFromTextureMips(texture);
+
+        _rowPitches = new ByteSize[texture.LevelCount];
+        for (var level = 0; level < texture.LevelCount; ++level)
+            _rowPitches[level] = texture.RowPitch(level);
     }
 
     private unsafe Dictionary<long, ImageMemory> BuildImageMemoryRangesFromTextureMips(ITexture texture)
