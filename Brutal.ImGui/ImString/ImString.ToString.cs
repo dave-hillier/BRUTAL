@@ -14,19 +14,24 @@ public ref partial struct ImString
 
     private class StringPool
     {
-        private readonly Dictionary<int, string> _utf8ToString = new();
+        private readonly Dictionary<int, (byte[] Bytes, string Text)> _utf8ToString = new();
 
         public string ToString(ReadOnlySpan<byte> bytes)
         {
             var hash = new HashCode();
             hash.AddBytes(bytes);
             var key = hash.ToHashCode();
-            if (!_utf8ToString.TryGetValue(key, out var toString))
+            if (!_utf8ToString.TryGetValue(key, out var entry))
             {
-                toString = Utf8.GetString(bytes);
-                _utf8ToString.Add(key, toString);
+                entry = (bytes.ToArray(), Utf8.GetString(bytes));
+                _utf8ToString.Add(key, entry);
             }
-            return toString;
+            else if (!bytes.SequenceEqual(entry.Bytes))
+            {
+                // A different text with the same hash: convert it without caching.
+                return Utf8.GetString(bytes);
+            }
+            return entry.Text;
         }
     }
 
