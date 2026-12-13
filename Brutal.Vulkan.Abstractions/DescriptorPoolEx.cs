@@ -75,10 +75,25 @@ public class DescriptorPoolEx : VulkanHandleWrapper<VkDescriptorPool, VkEmptyTab
     // The pool's descriptor bookkeeping, separated from the Vulkan calls so it can be tested without a device
     internal static PoolSize[] BuildPoolSizes(ReadOnlySpan<VkDescriptorPoolSize> sizes)
     {
-        var poolSizes = new PoolSize[sizes.Length];
-        for (var i = 0; i < sizes.Length; i++)
-            poolSizes[i] = new PoolSize(sizes[i].Type, sizes[i].DescriptorCount, sizes[i].DescriptorCount);
-        return poolSizes;
+        // Vulkan adds up entries that name the same type, so keep one entry per type with the combined count
+        var poolSizes = new List<PoolSize>(sizes.Length);
+        foreach (var size in sizes)
+        {
+            var existing = poolSizes.FindIndex(poolSize => poolSize.Type == size.Type);
+            if (existing < 0)
+            {
+                poolSizes.Add(new PoolSize(size.Type, size.DescriptorCount, size.DescriptorCount));
+                continue;
+            }
+
+            var merged = poolSizes[existing];
+            poolSizes[existing] = merged with
+            {
+                InitialCount = merged.InitialCount + size.DescriptorCount,
+                RemainingCount = merged.RemainingCount + size.DescriptorCount,
+            };
+        }
+        return poolSizes.ToArray();
     }
 
     internal enum TakeResult
