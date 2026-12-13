@@ -264,8 +264,9 @@ public static partial class TextureLoader
 
         internal void Untrack(ITexture texture)
         {
+            // The texture may have been loaded while tracing was off, or before it was last reset.
             if (_isTracingEnabled)
-                _resourceTracker.Untrack(texture);
+                _resourceTracker.TryUntrack(texture);
         }
 
         private bool _isTracingEnabled;
