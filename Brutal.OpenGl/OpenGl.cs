@@ -787,7 +787,14 @@ public static partial class OpenGl
         if (firstIndices.Length == 0)
             return;
 
-        fixed (int* firstIndicesPtr = firstIndices)
+        // glMultiDrawElements takes an array of pointer-sized byte offsets (const void* const*),
+        // so the 32-bit offsets are widened before the call.
+        Span<nint> offsets =
+            firstIndices.Length <= 64 ? stackalloc nint[firstIndices.Length] : new nint[firstIndices.Length];
+        for (var i = 0; i < firstIndices.Length; i++)
+            offsets[i] = firstIndices[i];
+
+        fixed (nint* firstIndicesPtr = offsets)
         fixed (int* indexCountsPtr = indexCounts)
         {
             if (baseVertices.Length == 0)
