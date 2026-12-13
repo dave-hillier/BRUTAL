@@ -78,6 +78,15 @@ public readonly struct MappedMemory : IDisposable, IEquatable<MappedMemory>
         Allocator.UnmapMemory(_allocationMapInfo);
     }
 
+    // The range Flush and Invalidate hand to Vulkan, separated out so it can be tested without a device
+    internal VkMappedMemoryRange MappedRange =>
+        new()
+        {
+            Memory = DeviceMemory,
+            Offset = Region.Offset,
+            Size = Region.Size,
+        };
+
     /// <summary>
     /// Flush the mapped memory range
     /// </summary>
@@ -85,16 +94,7 @@ public readonly struct MappedMemory : IDisposable, IEquatable<MappedMemory>
     {
         Allocator
             .GetDevice()
-            .FlushMappedMemoryRanges(
-                [
-                    new VkMappedMemoryRange
-                    {
-                        Memory = DeviceMemory,
-                        Offset = Region.Offset,
-                        Size = Region.Size,
-                    },
-                ]
-            );
+            .FlushMappedMemoryRanges([MappedRange]);
     }
 
     /// <summary>
@@ -104,16 +104,7 @@ public readonly struct MappedMemory : IDisposable, IEquatable<MappedMemory>
     {
         Allocator
             .GetDevice()
-            .InvalidateMappedMemoryRanges(
-                [
-                    new VkMappedMemoryRange
-                    {
-                        Memory = DeviceMemory,
-                        Offset = Region.Offset,
-                        Size = Region.Size,
-                    },
-                ]
-            );
+            .InvalidateMappedMemoryRanges([MappedRange]);
     }
 
     /// <summary>
