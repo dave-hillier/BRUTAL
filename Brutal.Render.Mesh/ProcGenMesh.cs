@@ -525,7 +525,8 @@ public static partial class ProcGenMeshLibrary
     }
 
     /// <summary>
-    /// Scale all position/normal values by a value
+    /// Scale all position values by a value. Normals are adjusted so that they stay unit length and
+    /// perpendicular to the scaled surface.
     /// </summary>
     /// <param name="mesh">Target mesh</param>
     /// <param name="scale">Scaler</param>
@@ -541,13 +542,24 @@ public static partial class ProcGenMeshLibrary
             var normals = mesh.OutNormals.ToSpan<float3>();
             vCount = normals.Length;
             ptr = normals.AsPointer();
+            // Normals transform by the inverse transpose of the scale, which for a diagonal matrix is
+            // its cofactors divided by the determinant. Only the determinant's sign matters once the
+            // result is normalised, and leaving out the division keeps a zero scale component usable.
+            var cofactors = new float3(scale.Y * scale.Z, scale.X * scale.Z, scale.X * scale.Y);
+            if (scale.X * scale.Y * scale.Z < 0)
+                cofactors = -cofactors;
             for (var i = 0; i < vCount; i++)
-                ptr[i] *= scale;
+            {
+                var normal = float3.NormalizeOrZero(ptr[i] * cofactors);
+                if (normal != float3.Zero)
+                    ptr[i] = normal;
+            }
         }
     }
 
     /// <summary>
-    /// Transform all position/normal values by a value
+    /// Transform all position values by a matrix. Normals are transformed by its inverse transpose
+    /// and renormalised, so that they stay unit length and perpendicular to the transformed surface.
     /// </summary>
     /// <param name="mesh">Target mesh</param>
     /// <param name="matrix">Transform matrix</param>
@@ -563,8 +575,27 @@ public static partial class ProcGenMeshLibrary
             var normals = mesh.OutNormals.ToSpan<float3>();
             vCount = normals.Length;
             ptr = normals.AsPointer();
+            // Rows of the cofactor matrix of the upper-left 3x3. Cofactors / determinant is the inverse
+            // transpose; as in ScaleWorldCoords only the determinant's sign is needed.
+            var row0 = new float3(matrix.M11, matrix.M12, matrix.M13);
+            var row1 = new float3(matrix.M21, matrix.M22, matrix.M23);
+            var row2 = new float3(matrix.M31, matrix.M32, matrix.M33);
+            var cofactor0 = float3.Cross(row1, row2);
+            var cofactor1 = float3.Cross(row2, row0);
+            var cofactor2 = float3.Cross(row0, row1);
+            if (float3.Dot(row0, cofactor0) < 0)
+            {
+                cofactor0 = -cofactor0;
+                cofactor1 = -cofactor1;
+                cofactor2 = -cofactor2;
+            }
             for (var i = 0; i < vCount; i++)
-                ptr[i] = float3.TransformNormal(ptr[i], matrix);
+            {
+                var n = ptr[i];
+                var normal = float3.NormalizeOrZero(cofactor0 * n.X + cofactor1 * n.Y + cofactor2 * n.Z);
+                if (normal != float3.Zero)
+                    ptr[i] = normal;
+            }
         }
     }
 }
