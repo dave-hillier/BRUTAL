@@ -17,6 +17,13 @@ namespace Brutal.GltfApi {
     /// Object part of the GLTF file schema
     /// Application-specific data.
     /// </summary>
+    [System.Text.Json.Serialization.JsonConverterAttribute(typeof(ExtrasJsonConverter))]
     public partial class Extras {
+        
+        /// <summary>
+        /// The JSON value of the extras property; glTF allows any JSON value here.
+        /// Undefined for an instance created in code that has not been given a value, which is written as an empty object.
+        /// </summary>
+        public System.Text.Json.JsonElement Value { get; set; }
     }
 }
