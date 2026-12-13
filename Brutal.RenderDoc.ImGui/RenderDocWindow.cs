@@ -262,10 +262,11 @@ public class RenderDocWindow
         }
     }
 
-    // Writes a uint capture option back from the int the input box edits
+    // Writes a uint capture option back from the int the input box edits. Reflection will not convert
+    // an int to a uint, and a negative entry has no uint meaning, so it is clamped to zero.
     internal static void SetUIntOption(System.Reflection.PropertyInfo option, int value)
     {
-        option.SetValue(null, value);
+        option.SetValue(null, (uint)Math.Max(0, value));
     }
 
     static bool EnumFlagField(ImString label, ref OverlayBits value)
