@@ -78,6 +78,9 @@ public static class Enum<T>
         for (var i = 0; i < Count; i++)
         {
             var v = Values[i];
+            // zero has no bits set: it is neither a single-bit nor a compound value
+            if (v == default(T))
+                continue;
             if (v.IsPow2 == bitOrCompound)
             {
                 bits[bitCount++] = v;
