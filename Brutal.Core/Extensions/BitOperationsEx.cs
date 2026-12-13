@@ -13,7 +13,8 @@ public static class BitOperationsEx
         public static bool TryGetBitIndex<T>(T mask, out byte index)
             where T : unmanaged, IBinaryInteger<T>
         {
-            if (!T.IsPow2(mask))
+            // Not T.IsPow2: it is false for negative values, so it would miss a lone sign bit.
+            if (T.PopCount(mask) != T.One)
             {
                 index = 0;
                 return false;
