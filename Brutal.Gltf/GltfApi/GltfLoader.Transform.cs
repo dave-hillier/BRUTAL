@@ -130,6 +130,7 @@ public static partial class GltfLoaderExtensions
     ///   <item>Skin inverse bind matrices (Y and Z rows and columns swapped)</item>
     ///   <item>Animation translation tracks (Y and Z swapped)</item>
     ///   <item>Animation rotation tracks (Y and Z components swapped, W negated)</item>
+    ///   <item>Node TRS scales and animation scale tracks (Y and Z swapped)</item>
     /// </list>
     /// </para>
     /// </summary>
@@ -150,6 +151,7 @@ public static partial class GltfLoaderExtensions
     ///   <item>Skin inverse bind matrices (X and Y rows and columns swapped)</item>
     ///   <item>Animation translation tracks (X and Y swapped)</item>
     ///   <item>Animation rotation tracks (X and Y components swapped, W negated)</item>
+    ///   <item>Node TRS scales and animation scale tracks (X and Y swapped)</item>
     /// </list>
     /// </para>
     /// </summary>
@@ -170,6 +172,7 @@ public static partial class GltfLoaderExtensions
     ///   <item>Skin inverse bind matrices (X and Z rows and columns swapped)</item>
     ///   <item>Animation translation tracks (X and Z swapped)</item>
     ///   <item>Animation rotation tracks (X and Z components swapped, W negated)</item>
+    ///   <item>Node TRS scales and animation scale tracks (X and Z swapped)</item>
     /// </list>
     /// </para>
     /// </summary>
@@ -472,6 +475,7 @@ public static partial class GltfLoaderExtensions
         {
             node.Translation = SwapFloat3Components(node.Translation, vecOffA, vecOffB);
             node.Rotation = SwapQuatComponentsNegateW(node.Rotation, vecOffA, vecOffB);
+            node.Scale = SwapFloat3Components(node.Scale, vecOffA, vecOffB);
             node.Matrix = SwapMatrixElements(node.Matrix, matSwapPairs);
         }
 
@@ -509,7 +513,7 @@ public static partial class GltfLoaderExtensions
                 if (skin.InverseBindMatrices.HasValue && AddToSet(processedAccessors, skin.InverseBindMatrices.Value))
                     SwapMatrixElementsArray(loader.GetAccessorBufferSpan(skin.InverseBindMatrices.Value), matSwapPairs);
 
-        // Animation translation and rotation tracks
+        // Animation translation, scale and rotation tracks
         if (gltf.Animations != null)
             foreach (var anim in gltf.Animations)
             foreach (var channel in anim.Channels)
@@ -518,7 +522,9 @@ public static partial class GltfLoaderExtensions
                     continue;
                 var sampler = anim.Samplers[channel.Sampler];
                 if (
-                    channel.Target.Path == AnimationChannelTarget.PathEnum.Translation
+                    channel.Target.Path
+                        is AnimationChannelTarget.PathEnum.Translation
+                            or AnimationChannelTarget.PathEnum.Scale
                     && AddToSet(processedAccessors, sampler.Output)
                 )
                     SwapComponents(loader.GetAccessorBufferSpan(sampler.Output), StrideFloat3, vecOffA, vecOffB);
