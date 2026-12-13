@@ -705,8 +705,9 @@ public static partial class OpenGl
                 (uint)firstInstance
             );
         }
-        else if (instanceCount > 1)
+        else if (instanceCount != 1)
         {
+            // Includes 0, which must draw nothing (plain glDrawArrays always draws one instance).
             Native.glDrawArraysInstanced((uint)mode, vertexOffset, vertexCount, instanceCount);
         }
         else
