@@ -39,9 +39,16 @@ public static partial class Writer
             GliApi.Gli.Swizzles.Identity
         );
 
+        // The data is copied as one block, so it has to be exactly what GLI allocated for this texture.
+        // Row-padded or otherwise differently laid out data must not be copied past the native buffer.
+        if (descriptor.Data.Length != gliNative.Size)
+            throw new GliTextureSaveException(
+                $"Size mismatch. Gli allocated {gliNative.Size} bytes but the save data had {descriptor.Data.Length}"
+            );
+
         unsafe
         {
-            descriptor.Data.CopyTo(new Span<byte>(gliNative.Data, descriptor.Data.Length));
+            descriptor.Data.CopyTo(new Span<byte>(gliNative.Data, (int)gliNative.Size));
         }
 
         SaveToFileImpl(gliNative, filePath);
