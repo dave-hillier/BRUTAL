@@ -57,7 +57,10 @@ public static partial class NativeFileDialog
     /// <returns>The selected string</returns>
     public static unsafe string OpenDialog(FileDialogInfo inArgs, out Result result)
     {
-        using var bytes = SpanOwner<byte>.Allocate(1024, AllocationMode.Clear);
+        using var bytes = SpanOwner<byte>.Allocate(
+            EncodedSize(inArgs.FilterList) + EncodedSize(inArgs.DefaultPath),
+            AllocationMode.Clear
+        );
         var writtenCount = 0;
 
         var nfdFilterItems = stackalloc NfdFilterItem[inArgs.FilterList.Length];
@@ -119,7 +122,10 @@ public static partial class NativeFileDialog
     /// <returns>The selected paths</returns>
     public static unsafe string[] OpenDialog(MultipleFileDialogInfo inArgs, out Result result)
     {
-        using var bytes = SpanOwner<byte>.Allocate(1024, AllocationMode.Clear);
+        using var bytes = SpanOwner<byte>.Allocate(
+            EncodedSize(inArgs.FilterList) + EncodedSize(inArgs.DefaultPath),
+            AllocationMode.Clear
+        );
         var writtenCount = 0;
 
         var nfdFilterItems = stackalloc NfdFilterItem[inArgs.FilterList.Length];
@@ -186,7 +192,7 @@ public static partial class NativeFileDialog
     /// <returns>The selected path</returns>
     public static unsafe string OpenDialog(FolderDialogInfo inArgs, out Result result)
     {
-        using var bytes = SpanOwner<byte>.Allocate(256, AllocationMode.Clear);
+        using var bytes = SpanOwner<byte>.Allocate(EncodedSize(inArgs.DefaultPath), AllocationMode.Clear);
         int writtenCount = 0;
 
         // TODO
@@ -230,7 +236,7 @@ public static partial class NativeFileDialog
     /// <returns>The selected path</returns>
     public static unsafe string[] OpenDialog(MultipleFolderDialogInfo inArgs, out Result result)
     {
-        using var bytes = SpanOwner<byte>.Allocate(256, AllocationMode.Clear);
+        using var bytes = SpanOwner<byte>.Allocate(EncodedSize(inArgs.DefaultPath), AllocationMode.Clear);
         int writtenCount = 0;
 
         // TODO
@@ -267,7 +273,10 @@ public static partial class NativeFileDialog
     /// <returns>The selected path</returns>
     public static unsafe string OpenDialog(SaveFileDialogInfo inArgs, out Result result)
     {
-        using var bytes = SpanOwner<byte>.Allocate(1024, AllocationMode.Clear);
+        using var bytes = SpanOwner<byte>.Allocate(
+            EncodedSize(inArgs.FilterList) + EncodedSize(inArgs.DefaultPath) + EncodedSize(inArgs.DefaultName),
+            AllocationMode.Clear
+        );
         int writtenCount = 0;
 
         var nfdFilterItems = stackalloc NfdFilterItem[inArgs.FilterList.Length];
@@ -326,6 +335,20 @@ public static partial class NativeFileDialog
     public static string OpenDialog(SaveFileDialogInfo inArgs = default)
     {
         return OpenDialog(inArgs, out _);
+    }
+
+    // Bytes a string takes in a dialog's scratch buffer: its UTF-8 encoding and a null terminator
+    private static int EncodedSize(string? text)
+    {
+        return (text is null ? 0 : System.Text.Encoding.UTF8.GetByteCount(text)) + 1;
+    }
+
+    private static int EncodedSize(ReadOnlySpan<FilterItem> filters)
+    {
+        var size = 0;
+        foreach (var filter in filters)
+            size += EncodedSize(filter.Name) + EncodedSize(filter.Spec);
+        return size;
     }
 
     internal static unsafe string[] LoadPathSet(NfdPathSet* pathSet)
