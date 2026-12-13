@@ -145,7 +145,48 @@ namespace Brutal.Localization.ResX
                         .ToArray()
                 );
 
-                builder.AppendLine($"    public string {Capitalize(name)} = \"{data.Value}\";");
+                builder.AppendLine(
+                    $"    public string {Capitalize(name)} = \"{EscapeStringLiteral(data.Value)}\";"
+                );
+            }
+            builder.AppendLine("}");
+            return builder.ToString();
+        }
+
+        // Escapes text so it can sit between the quotes of a regular C# string literal.
+        private static string EscapeStringLiteral(string value)
+        {
+            var builder = new StringBuilder(value.Length);
+            foreach (var ch in value)
+            {
+                switch (ch)
+                {
+                    case '\\':
+                        builder.Append(@"\\");
+                        break;
+                    case '"':
+                        builder.Append("\\\"");
+                        break;
+                    case '\r':
+                        builder.Append(@"\r");
+                        break;
+                    case '\n':
+                        builder.Append(@"\n");
+                        break;
+                    case '\t':
+                        builder.Append(@"\t");
+                        break;
+                    case '\0':
+                        builder.Append(@"\0");
+                        break;
+                    default:
+                        // Other control characters and the Unicode line/paragraph separators would also end the line.
+                        if (char.IsControl(ch) || ch is '\u0085' or '\u2028' or '\u2029')
+                            builder.Append($"\\u{(int)ch:X4}");
+                        else
+                            builder.Append(ch);
+                        break;
+                }
             }
             return builder.ToString();
         }
