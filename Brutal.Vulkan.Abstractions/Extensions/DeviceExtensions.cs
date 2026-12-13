@@ -13,7 +13,8 @@ public static class DeviceExtensions
     {
         var multisamplingEnabled = sampleCount != VkSampleCountFlags._1Bit;
 
-        var storeOp = VkAttachmentStoreOp.DontCare;
+        // Without multisampling this image is the result, so it must be stored; with it, only the resolve is kept
+        var storeOp = VkAttachmentStoreOp.Store;
         var finalLayout = VkImageLayout.ShaderReadOnlyOptimal;
         if (multisamplingEnabled)
         {
