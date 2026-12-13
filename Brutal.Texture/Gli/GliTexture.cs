@@ -6,7 +6,8 @@ public class GliTexture(Brutal.GliApi.Gli.Texture nativeTexture) : ITexture
 {
     public unsafe Span<byte> ImageData(int level, int layer, int faceOrSlice)
     {
-        var sliceSize = _impl.ImageSize(level) / Extent.Z;
+        // A level has fewer slices than the base level: its depth halves with each level, down to 1.
+        var sliceSize = _impl.ImageSize(level) / Math.Max(1, Extent.Z >> level);
 
         if (_impl.Target == Brutal.GliApi.Gli.Target._3D)
             return new(_impl.ImageData(level, layer, 0) + sliceSize * faceOrSlice, (int)sliceSize);
