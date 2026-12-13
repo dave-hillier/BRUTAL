@@ -132,8 +132,9 @@ public class GltfLoader : IGltfCachedLoader, IDisposable
         var buffer = LoadedBuffers[bufferIndex];
         if (buffer == null)
         {
-            // Load the buffer from the glTF file
-            if (ExternalResolveBuffer is null)
+            // Load the buffer from the glTF file. A buffer without a URI is the GLB-stored buffer (the BIN
+            // chunk of this file), which is never something for the external resolver to find.
+            if (ExternalResolveBuffer is null || string.IsNullOrEmpty(GltfJson.Buffers[bufferIndex]?.Uri))
                 buffer = GltfJson.LoadBinaryBuffer(bufferIndex, FilePath);
             else
                 buffer = GltfJson.LoadBinaryBuffer(bufferIndex, ExternalResolveBuffer);
